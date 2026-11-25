@@ -1,0 +1,100 @@
+<% const voteChip = n => `${n} ${n === 1 ? 'voto' : 'votos'}`;
+const annualCharts = [{ label: 'Melhor do ano', rows: result.best, tied: result.bestTied }, ...result.positions.map(p => ({ label: p.label, rows: p.ranked, tied: p.tied }))];
+const formatDate = d => new Date(d).toLocaleString('pt-BR', { timeZone:'America/Sao_Paulo', hour12:false }); %>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Parciais · Horriver Plate</title><style>
+<%- fontCss %>
+* { box-sizing:border-box; } body { margin:0; background:#100b0e; color:#fff; font-family:Manrope,Arial,sans-serif; } p,h1,h2,h3 { margin:0; }
+.partial-card { width:900px; padding:36px; background:radial-gradient(ellipse at top right,#571827,transparent 45%),#100b0e; }
+.brand { display:flex; gap:12px; align-items:center; font-size:15px; letter-spacing:2px; font-weight:700; } .brand img { width:42px; height:42px; object-fit:contain; }
+.badge { display:inline-block; margin:26px 0 10px; padding:6px 12px; border:1px solid #f48b3666; border-radius:30px; color:#ffb36a; font-size:12px; letter-spacing:2px; }
+h1 { font-family:'Bebas Neue',sans-serif; font-size:52px; font-weight:400; line-height:1.1; } .intro { color:#d5bcc4; font-size:14px; line-height:1.7; margin:12px 0 24px; } .footer { margin-top:24px; font-size:13px; color:#c5afb8; line-height:1.7; border-top:1px solid #ffffff20; padding-top:18px; }
+  .annual-charts-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+  .vote-chart { min-width:0; padding:24px; border:1px solid #ffffff19; border-radius:20px; background:linear-gradient(145deg,#211015,#0e0d10 65%); }
+  .vote-chart:first-child { grid-column:1/-1; border-color:#d96b1b66; background:radial-gradient(ellipse at top right,#7b1e1e55,transparent 65%),#100d0f; }
+  .vote-chart-head { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:22px; }
+  .vote-chart-kicker { color:#eaa36e; font-size:10px; letter-spacing:.16em; text-transform:uppercase; margin-bottom:5px; }
+  .vote-chart h3 { color:#fff; font-family:Oswald,system-ui,sans-serif; font-size:24px; line-height:1.25; }
+  .vote-chart-total { color:#bcb3b5; text-align:right; font-size:11px; white-space:nowrap; }
+  .vote-chart-total strong { display:block; color:#fff; font-size:26px; line-height:1.2; font-variant-numeric:tabular-nums; }
+  .vote-chart-list { display:grid; gap:17px; list-style:none; padding:0; margin:0; }
+  .vote-chart-row { display:grid; grid-template-columns:24px minmax(0,1fr); gap:10px; }
+  .vote-chart-rank { color:#a8999f; font-size:12px; padding-top:2px; font-variant-numeric:tabular-nums; }
+  .vote-chart-line { display:flex; justify-content:space-between; gap:12px; align-items:baseline; margin-bottom:7px; font-size:13px; }
+  .vote-chart-name { color:#f1eaec; overflow-wrap:anywhere; }
+  .vote-chart-value { flex-shrink:0; color:#eee; font-variant-numeric:tabular-nums; font-size:12px; }
+  .vote-chart-value small { color:#bbaeB4; font-size:11px; margin-left:8px; }
+  .vote-chart-body { display:grid; gap:24px; align-items:center; }
+  .vote-chart:first-child .vote-chart-body { grid-template-columns:minmax(220px, .8fr) minmax(0,1fr); }
+  .vote-donut { width:100%; max-width:250px; margin:auto; position:relative; aspect-ratio:1; }
+  .vote-donut svg { display:block; width:100%; height:100%; overflow:visible; }
+  .vote-donut circle { transition:opacity .15s; }
+  .vote-donut circle:hover { opacity:.75; }
+  .vote-donut-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; color:#bcb3b5; font-size:12px; }
+  .vote-donut-center strong { color:#fff; font-size:40px; font-weight:700; line-height:1.15; font-variant-numeric:tabular-nums; }
+  .vote-chart-dot { width:10px; height:10px; border-radius:3px; margin-top:4px; }
+  .vote-chart-row { grid-template-columns:10px minmax(0,1fr); }
+  .vote-chart-line { margin-bottom:0; }
+  .vote-chart-list { gap:13px; }
+  @media(max-width:767px) { .vote-chart:first-child .vote-chart-body { grid-template-columns:minmax(0,1fr); } }
+  .vote-chart-note { margin-top:20px; padding-top:14px; border-top:1px solid #ffffff12; color:#b9adb1; font-size:11px; }
+  .vote-chart-note strong { color:#ffb36a; }
+  .vote-chart-empty { padding:24px 0; color:#b9adb1; font-size:13px; }
+  @media(max-width:767px) { .annual-charts-grid { grid-template-columns:minmax(0,1fr); } .vote-chart { padding:18px; } }
+  @media(max-width:380px) { .vote-chart-line { flex-wrap:wrap; gap:3px; } }
+
+.vote-chart h3 { font-family:'Bebas Neue',sans-serif; font-size:30px; font-weight:400; }
+.vote-chart { padding:20px; } .vote-donut { max-width:190px; } .vote-chart:first-child .vote-donut { max-width:240px; }
+.vote-chart-line { font-size:14px; } .vote-chart-value { font-size:13px; } .vote-chart-value small { font-size:12px; }
+.vote-chart-list { gap:11px; } .vote-chart-note { font-size:12px; }
+</style></head><body><main class="partial-card">
+<div class="brand"><img src="<%= logo %>" alt="">HORRIVER PLATE</div>
+<div class="badge"><%= status === 'closed' ? 'VOTAÇÃO ENCERRADA' : 'RESULTADO PARCIAL' %></div>
+<h1>Melhores do ano <%= year %></h1>
+<p style="margin-top:18px;font-size:24px;font-weight:600;color:#ffb36a"><%= votedCount %> de <%= eligibleCount %> já votaram</p>
+<p class="intro">Apuração em <%= formatDate(generatedAt) %> · Horário de Brasília<br><%= status === 'closed' ? 'Votação encerrada. Confira a distribuição dos votos válidos.' : 'A votação continua. Estes números ainda podem mudar.' %></p>
+      <div class="annual-charts-grid">
+        <% annualCharts.forEach((chart, index) => {
+          const voted = chart.rows.filter(row => row.votes > 0);
+          const total = voted.reduce((sum, row) => sum + row.votes, 0);
+          const palette = ['#f48b36', '#a83e4f', '#f2c879', '#9472b7', '#d76c57', '#6f9e99', '#c997b6', '#91a6c6', '#b2ad70', '#cc9873'];
+          let offset = 0;
+        %>
+          <article class="vote-chart" aria-labelledby="voteChartTitle<%= index %>">
+            <header class="vote-chart-head">
+              <div><p class="vote-chart-kicker"><%= index === 0 ? 'Destaque da temporada' : 'Disputa por posição' %></p><h3 id="voteChartTitle<%= index %>"><%= chart.label %></h3></div>
+
+            </header>
+            <% if (total) { %>
+              <div class="vote-chart-body">
+                <div class="vote-donut">
+                  <svg viewBox="0 0 240 240" role="img" aria-labelledby="donutTitle<%= index %> donutDesc<%= index %>">
+                    <title id="donutTitle<%= index %>">Distribuição dos votos: <%= chart.label %></title>
+                    <desc id="donutDesc<%= index %>"><%= voted.map(row => row.name + ': ' + voteChip(row.votes)).join('; ') %></desc>
+                    <circle cx="120" cy="120" r="90" fill="none" stroke="#ffffff0d" stroke-width="34" />
+                    <% voted.forEach((row, rank) => { const share = 100 * row.votes / total; const gap = voted.length > 1 ? Math.min(.8, share / 8) : 0; %>
+                      <circle cx="120" cy="120" r="90" pathLength="100" fill="none" stroke="<%= palette[rank % palette.length] %>" stroke-width="34" stroke-dasharray="<%= share - gap %> <%= 100 - share + gap %>" stroke-dashoffset="<%= -offset %>" transform="rotate(-90 120 120)"><title><%= row.name %>: <%= voteChip(row.votes) %> · <%= share.toFixed(1).replace('.', ',') %>%</title></circle>
+                    <% offset += share; }) %>
+                  </svg>
+                  <div class="vote-donut-center"><strong><%= total %></strong><span><%= total === 1 ? 'voto válido' : 'votos válidos' %></span></div>
+                </div>
+              <ol class="vote-chart-list">
+                <% voted.forEach((row, rank) => { const percent = 100 * row.votes / total; %>
+                  <li class="vote-chart-row <%= row.votes === voted[0].votes ? 'leading' : '' %>">
+                    <span class="vote-chart-dot" style="background:<%= palette[rank % palette.length] %>" aria-hidden="true"></span>
+                    <div>
+                      <div class="vote-chart-line"><span class="vote-chart-name"><%= row.name %></span><span class="vote-chart-value"><%= voteChip(row.votes) %><small><%= percent.toFixed(1).replace('.', ',') %>%</small></span></div>
+
+                    </div>
+                  </li>
+                <% }) %>
+              </ol>
+              </div>
+              <p class="vote-chart-note"><% if (chart.tied) { %><strong>Empate em votos.</strong> Ordem definida pelo score do ano.<% } else { %><strong><%= status === 'closed' ? 'Mais votado:' : 'Na liderança:' %></strong> <%= voted[0].name %><% } %></p>
+            <% } else { %><p class="vote-chart-empty">Aguardando o primeiro voto válido nesta categoria.</p><% } %>
+          </article>
+        <% }) %>
+      </div>
+
+
+<footer class="footer">Percentuais calculados sobre os votos válidos de cada categoria.<br>Encerramento: <%= formatDate(expiresAt) %> (Brasília). Empates são decididos pelo score do ano.</footer>
+</main></body></html>

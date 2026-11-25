@@ -729,6 +729,39 @@ async function renderAnnualAwardsHtml(req, res, data) {
   return { html, baseUrl };
 }
 
+// Admin-only snapshot of the current valid votes, including open voting sessions.
+router.get("/annual-partial.jpg", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!req.admin) return res.status(403).send("Acesso restrito ao admin.");
+  const sessionId = Number(req.query.sessionId);
+  if (!Number.isSafeInteger(sessionId) || sessionId <= 0) return res.status(400).send("sessionId inválido");
+  try {
+    const session = await prisma.annualVoteSession.findUnique({ where: { id: sessionId } });
+    if (!session) return res.status(404).send("Votação não encontrada.");
+    const result = await computeAnnualVoteResult(prisma, session);
+    if (!result.hasVotes) return res.status(404).send("Ainda não há votos válidos.");
+    const status = getAnnualVoteStatus(session);
+    const participation = await prisma.annualVoteToken.findMany({
+      where: { sessionId }, select: { usedAt: true },
+    });
+    const votedCount = participation.filter(token => token.usedAt).length;
+    const html = await ejs.renderFile(path.join(__dirname, "../views/share/annual_partial.ejs"), {
+      result, status, year: session.year, expiresAt: session.expiresAt,
+      votedCount, eligibleCount: participation.length,
+      generatedAt: new Date(), logo: await getLineupLogoDataUri(), fontCss: getLineupFontCss(),
+    });
+    const buffer = await renderImageFromHtml({
+      html, selector: ".partial-card", width: 900, height: 1600,
+      deviceScaleFactor: 1.2, type: "jpeg", quality: 94, timeout: 45000,
+      logPrefix: "[share:annual-partial]",
+    });
+    return sendJpeg(res, buffer, `${status === "closed" ? "apuracao" : "parciais"}-${session.year}.jpg`);
+  } catch (err) {
+    console.error("[share:annual-partial]", err);
+    return sendImageError(res);
+  }
+});
+
 router.get("/annual-awards-html", async (req, res) => {
   if (!req.admin) return res.status(403).send("Acesso restrito ao admin.");
   const sessionId = parseInt(req.query.sessionId, 10);

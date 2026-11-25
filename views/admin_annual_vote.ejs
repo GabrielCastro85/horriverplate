@@ -30,10 +30,70 @@
 %>
 
 <style>
-  .annual-charts-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-  .annual-charts-grid > div { min-width:0; padding:12px; }
-  .annual-chart-frame { position:relative; height:300px; width:100%; min-width:0; }
-  @media(max-width:767px) { .annual-charts-grid { grid-template-columns:minmax(0,1fr); } }
+  .annual-charts-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+  .vote-chart { min-width:0; padding:24px; border:1px solid #ffffff19; border-radius:20px; background:linear-gradient(145deg,#211015,#0e0d10 65%); }
+  .vote-chart:first-child { grid-column:1/-1; border-color:#d96b1b66; background:radial-gradient(ellipse at top right,#7b1e1e55,transparent 65%),#100d0f; }
+  .vote-chart-head { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:22px; }
+  .vote-chart-kicker { color:#eaa36e; font-size:10px; letter-spacing:.16em; text-transform:uppercase; margin-bottom:5px; }
+  .vote-chart h3 { color:#fff; font-family:Oswald,system-ui,sans-serif; font-size:24px; line-height:1.25; }
+  .vote-chart-total { color:#bcb3b5; text-align:right; font-size:11px; white-space:nowrap; }
+  .vote-chart-total strong { display:block; color:#fff; font-size:26px; line-height:1.2; font-variant-numeric:tabular-nums; }
+  .vote-chart-list { display:grid; gap:17px; list-style:none; padding:0; margin:0; }
+  .vote-chart-row { display:grid; grid-template-columns:24px minmax(0,1fr); gap:10px; }
+  .vote-chart-rank { color:#a8999f; font-size:12px; padding-top:2px; font-variant-numeric:tabular-nums; }
+  .vote-chart-line { display:flex; justify-content:space-between; gap:12px; align-items:baseline; margin-bottom:7px; font-size:13px; }
+  .vote-chart-name { color:#f1eaec; overflow-wrap:anywhere; }
+  .vote-chart-value { flex-shrink:0; color:#eee; font-variant-numeric:tabular-nums; font-size:12px; }
+  .vote-chart-value small { color:#bbaeB4; font-size:11px; margin-left:8px; }
+  .vote-chart-body { display:grid; gap:24px; align-items:center; }
+  .vote-chart:first-child .vote-chart-body { grid-template-columns:minmax(220px, .8fr) minmax(0,1fr); }
+  .vote-donut { width:100%; max-width:250px; margin:auto; position:relative; aspect-ratio:1; }
+  .vote-donut svg { display:block; width:100%; height:100%; overflow:visible; }
+  .vote-donut circle { transition:opacity .15s; }
+  .vote-donut circle:hover { opacity:.75; }
+  .vote-donut-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; color:#bcb3b5; font-size:12px; }
+  .vote-donut-center strong { color:#fff; font-size:40px; font-weight:700; line-height:1.15; font-variant-numeric:tabular-nums; }
+  .vote-chart-dot { width:10px; height:10px; border-radius:3px; margin-top:4px; }
+  .vote-chart-row { grid-template-columns:10px minmax(0,1fr); }
+  .vote-chart-line { margin-bottom:0; }
+  .vote-chart-list { gap:13px; }
+  @media(max-width:767px) { .vote-chart:first-child .vote-chart-body { grid-template-columns:minmax(0,1fr); } }
+  .vote-chart-note { margin-top:20px; padding-top:14px; border-top:1px solid #ffffff12; color:#b9adb1; font-size:11px; }
+  .vote-chart-note strong { color:#ffb36a; }
+  .vote-chart-empty { padding:24px 0; color:#b9adb1; font-size:13px; }
+  @media(max-width:767px) { .annual-charts-grid { grid-template-columns:minmax(0,1fr); } .vote-chart { padding:18px; } }
+  @media(max-width:380px) { .vote-chart-line { flex-wrap:wrap; gap:3px; } }
+  .ballot-list { display:grid; gap:12px; }
+  .ballot { border:1px solid #ffffff19; border-radius:18px; background:linear-gradient(125deg,#1e1116,#0c0b0e 70%); overflow:hidden; }
+  .ballot.voted { border-left:3px solid #34d399; }
+  .ballot.excluded-vote { border-left:3px solid #fb7185; }
+  .ballot.voted .ballot-avatar { background:#064e3b55; border-color:#34d39955; color:#6ee7b7; }
+  .ballot-status.valid,.ballot-status.excluded { display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:999px; border:1px solid #34d39944; background:#064e3b55; }
+  .ballot-status.excluded { border-color:#fb718544; background:#88133744; }
+  .ballot-head { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 20px; flex-wrap:wrap; }
+  .ballot-person { display:flex; align-items:center; gap:12px; min-width:0; }
+  .ballot-avatar { display:grid; place-items:center; width:42px; height:42px; flex-shrink:0; border-radius:13px; background:#7b1e1e40; border:1px solid #d96b1b40; color:#ffb36a; font-weight:700; }
+  .ballot-name { color:#fff; font-weight:600; font-size:14px; overflow-wrap:anywhere; }
+  .ballot-status { display:block; margin-top:4px; font-size:11px; color:#b6a9af; }
+  .ballot-status.valid { color:#6ee7b7; } .ballot-status.excluded { color:#fda4af; }
+  .ballot-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .ballot-link { padding:7px 12px; border-radius:999px; border:1px solid #ffffff26; color:#e6dce0; font-size:11px; text-decoration:none; }
+  .ballot-link:hover { border-color:#d96b1b; color:#ffb36a; }
+  .ballot-link.send { background:#7b1e1e; border-color:#7b1e1e; color:#fff; }
+  .ballot-details > summary { cursor:pointer; padding:12px 20px; color:#ffb36a; font-size:12px; border-top:1px solid #ffffff0d; }
+  .ballot-details[open] > summary { background:#ffffff03; }
+  .ballot-details > summary:focus-visible,.ballot-link:focus-visible { outline:2px solid #ffb36a; outline-offset:3px; }
+  .ballot-picks { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; padding:16px 20px; margin:0; list-style:none; }
+  .ballot-pick { padding:15px 12px; border:1px solid #ffffff12; border-radius:12px; background:#ffffff03; min-width:0; }
+  .ballot-pick.best { border-color:#d96b1b55; background:linear-gradient(135deg,#7b1e1e44,#d96b1b0d); }
+  .ballot-category { display:block; color:#c3a29a; font-size:10px; letter-spacing:.06em; text-transform:uppercase; margin-bottom:10px; }
+  .ballot-choice { display:block; color:#fff; font-size:14px; line-height:1.4; font-weight:600; overflow-wrap:anywhere; }
+  .ballot-review { margin:0 20px 18px; padding-top:12px; border-top:1px solid #ffffff12; font-size:12px; color:#bcaeb4; }
+  .ballot-review > summary { cursor:pointer; width:fit-content; }
+  .ballot-review form { margin-top:12px; max-width:520px; }
+  .ballot-exclusion { margin:0 20px 12px; color:#fda4af; font-size:12px; overflow-wrap:anywhere; }
+  @media(max-width:900px) { .ballot-picks { grid-template-columns:repeat(2,minmax(0,1fr)); } .ballot-pick.best { grid-column:1/-1; } }
+  @media(max-width:480px) { .ballot-head { padding:16px; } .ballot-picks { padding:12px 16px; gap:8px; } .ballot-actions { width:100%; } .ballot-choice { font-size:13px; } }
 </style>
 <section class="space-y-4">
   <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
@@ -74,7 +134,7 @@
       </div>
       <p class="text-xs text-horriver-gray">
         Abre em <%= fmtDateTimeBR(session.opensAt) %> e encerra em <%= fmtDateTimeBR(session.expiresAt) %> (horário de Brasília).
-        <% if (status !== 'closed') { %>A parcial abaixo é exclusiva do admin. Imagem e publicação só ficam disponíveis após o encerramento.<% } %>
+        <% if (status !== 'closed') { %>A parcial abaixo fica no painel do admin e pode ser baixada para compartilhar. A imagem dos vencedores e a publicação ficam disponíveis após o encerramento.<% } %>
       </p>
       <form action="/admin/annual-vote/<%= session.id %>/dates" method="POST" class="flex flex-col sm:flex-row sm:items-end gap-2">
         <input type="hidden" name="year" value="<%= year %>" />
@@ -100,6 +160,9 @@
           <h2 class="font-semibold text-lg text-horriver-light"><%= status === "closed" ? "Resultado" : "Parcial — somente admin" %></h2>
           <p class="text-xs text-horriver-gray">Empate nos votos é decidido pelo score do ano. Confira os avisos antes de mandar fazer os troféus.</p>
         </div>
+        <% if (result.hasVotes) { %>
+          <button type="button" data-annual-export="partial" data-session-id="<%= session.id %>" data-filename="<%= status === 'closed' ? 'apuracao' : 'parciais' %>-<%= year %>.jpg" class="px-4 py-2 rounded-full bg-horriver-orange text-black text-xs font-semibold disabled:opacity-60"><%= status === 'closed' ? 'Baixar apuração' : 'Baixar parciais' %></button>
+        <% } %>
         <% if (status === "closed") { %>
         <div class="flex flex-col sm:flex-row gap-2">
           <% if (result.hasVotes) { %>
@@ -126,60 +189,51 @@
         <% } %>
       </div>
 
-      <% const annualCharts = [{ label: "Melhor do ano", rows: result.best }, ...result.positions.map(p => ({ label: p.label, rows: p.ranked }))]; %>
+      <% const annualCharts = [{ label: "Melhor do ano", rows: result.best, tied: result.bestTied }, ...result.positions.map(p => ({ label: p.label, rows: p.ranked, tied: p.tied }))]; %>
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-horriver-gray">
-        <span>Atualizado em <%= fmtDateTimeBR(new Date()) %>. Apenas votos válidos entram nos gráficos.</span>
+        <span>Atualizado em <%= fmtDateTimeBR(new Date()) %>. Percentuais sobre os votos válidos de cada categoria.</span>
         <a href="/admin/annual-vote?year=<%= year %>" class="text-horriver-orange hover:underline">Atualizar parcial</a>
       </div>
       <div class="annual-charts-grid">
         <% annualCharts.forEach((chart, index) => {
           const voted = chart.rows.filter(row => row.votes > 0);
           const total = voted.reduce((sum, row) => sum + row.votes, 0);
+          const palette = ['#f48b36', '#a83e4f', '#f2c879', '#9472b7', '#d76c57', '#6f9e99', '#c997b6', '#91a6c6', '#b2ad70', '#cc9873'];
+          let offset = 0;
         %>
-          <div class="rounded-xl border border-horriver-border/60 bg-black/50 p-3 space-y-2">
-            <h3 class="font-semibold text-horriver-light"><%= chart.label %></h3>
+          <article class="vote-chart" aria-labelledby="voteChartTitle<%= index %>">
+            <header class="vote-chart-head">
+              <div><p class="vote-chart-kicker"><%= index === 0 ? 'Destaque da temporada' : 'Disputa por posição' %></p><h3 id="voteChartTitle<%= index %>"><%= chart.label %></h3></div>
+
+            </header>
             <% if (total) { %>
-              <div class="annual-chart-frame"><canvas id="annualChart<%= index %>" role="img" aria-label="Gráfico de votos: <%= chart.label %>"></canvas></div>
-              <ul class="text-xs text-horriver-gray space-y-1">
-                <% voted.forEach(row => { %><li><%= row.name %>: <%= row.votes %> votos (<%= (100 * row.votes / total).toFixed(1).replace('.', ',') %>%)</li><% }) %>
-              </ul>
-            <% } else { %><p class="text-sm text-horriver-gray">Nenhum voto válido nesta categoria.</p><% } %>
-          </div>
-        <% }) %>
-      </div>
-      <script type="application/json" id="annualChartData"><%- JSON.stringify(annualCharts.map(chart => ({ label: chart.label, rows: chart.rows.filter(row => row.votes > 0).map(row => ({ name: row.name, votes: row.votes })) }))).replace(/</g, '\\u003c') %></script>
+              <div class="vote-chart-body">
+                <div class="vote-donut">
+                  <svg viewBox="0 0 240 240" role="img" aria-labelledby="donutTitle<%= index %> donutDesc<%= index %>">
+                    <title id="donutTitle<%= index %>">Distribuição dos votos: <%= chart.label %></title>
+                    <desc id="donutDesc<%= index %>"><%= voted.map(row => row.name + ': ' + voteChip(row.votes)).join('; ') %></desc>
+                    <circle cx="120" cy="120" r="90" fill="none" stroke="#ffffff0d" stroke-width="34" />
+                    <% voted.forEach((row, rank) => { const share = 100 * row.votes / total; const gap = voted.length > 1 ? Math.min(.8, share / 8) : 0; %>
+                      <circle cx="120" cy="120" r="90" pathLength="100" fill="none" stroke="<%= palette[rank % palette.length] %>" stroke-width="34" stroke-dasharray="<%= share - gap %> <%= 100 - share + gap %>" stroke-dashoffset="<%= -offset %>" transform="rotate(-90 120 120)"><title><%= row.name %>: <%= voteChip(row.votes) %> · <%= share.toFixed(1).replace('.', ',') %>%</title></circle>
+                    <% offset += share; }) %>
+                  </svg>
+                  <div class="vote-donut-center"><strong><%= total %></strong><span><%= total === 1 ? 'voto válido' : 'votos válidos' %></span></div>
+                </div>
+              <ol class="vote-chart-list">
+                <% voted.forEach((row, rank) => { const percent = 100 * row.votes / total; %>
+                  <li class="vote-chart-row <%= row.votes === voted[0].votes ? 'leading' : '' %>">
+                    <span class="vote-chart-dot" style="background:<%= palette[rank % palette.length] %>" aria-hidden="true"></span>
+                    <div>
+                      <div class="vote-chart-line"><span class="vote-chart-name"><%= row.name %></span><span class="vote-chart-value"><%= voteChip(row.votes) %><small><%= percent.toFixed(1).replace('.', ',') %>%</small></span></div>
 
-      <div class="rounded-xl border border-horriver-orange/50 bg-black/50 p-3 space-y-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <h3 class="text-sm font-semibold text-horriver-orange">Melhor do ano</h3>
-          <% if (result.bestTied) { %><span class="status-chip status-warning">Empate decidido pelo score</span><% } %>
-        </div>
-        <ol class="text-sm space-y-1">
-          <% result.best.filter((row) => row.votes > 0).slice(0, 5).forEach((row, index) => { %>
-            <li class="flex justify-between gap-3">
-              <span class="<%= index === 0 ? 'text-horriver-light font-semibold' : 'text-horriver-gray' %>"><%= index + 1 %>. <%= row.name %></span>
-              <span class="text-horriver-orange whitespace-nowrap"><%= voteChip(row.votes) %></span>
-            </li>
-          <% }) %>
-        </ol>
-      </div>
-
-      <div class="grid md:grid-cols-2 gap-3">
-        <% result.positions.forEach((position) => { %>
-          <div class="rounded-xl border border-horriver-border/60 bg-black/50 p-3 space-y-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <h3 class="text-sm font-semibold text-horriver-light"><%= position.label %></h3>
-              <% if (position.tied) { %><span class="status-chip status-warning">Empate decidido pelo score</span><% } %>
-            </div>
-            <ol class="text-sm space-y-1">
-              <% position.ranked.filter((row) => row.votes > 0).slice(0, 5).forEach((row, index) => { %>
-                <li class="flex justify-between gap-3">
-                  <span class="<%= index === 0 ? 'text-horriver-light font-semibold' : 'text-horriver-gray' %>"><%= index + 1 %>. <%= row.name %></span>
-                  <span class="text-horriver-orange whitespace-nowrap"><%= voteChip(row.votes) %></span>
-                </li>
-              <% }) %>
-            </ol>
-          </div>
+                    </div>
+                  </li>
+                <% }) %>
+              </ol>
+              </div>
+              <p class="vote-chart-note"><% if (chart.tied) { %><strong>Empate em votos.</strong> Ordem definida pelo score do ano.<% } else { %><strong><%= status === 'closed' ? 'Mais votado:' : 'Na liderança:' %></strong> <%= voted[0].name %><% } %></p>
+            <% } else { %><p class="vote-chart-empty">Aguardando o primeiro voto válido nesta categoria.</p><% } %>
+          </article>
         <% }) %>
       </div>
 
@@ -298,79 +352,56 @@
   </div>
 
   <% if (tokens.length) { %>
-    <div class="bg-black/40 border border-horriver-border rounded-2xl p-4 space-y-2">
-      <h2 class="font-semibold text-lg text-horriver-light">Links de votação</h2>
-      <div class="overflow-x-auto text-[11px] pb-1">
-        <table class="min-w-[520px] w-full border-collapse">
-          <thead>
-            <tr class="border-b border-horriver-border/60 text-horriver-gray/80">
-              <th class="py-2 pr-3 text-left font-normal">Jogador</th>
-              <th class="py-2 pr-3 text-left font-normal">Link</th>
-              <th class="py-2 pr-3 text-left font-normal">WhatsApp</th>
-              <th class="py-2 pr-3 text-left font-normal">Votou</th>
-              <th class="py-2 pr-3 text-left font-normal">Revisão do voto</th>
-            </tr>
-          </thead>
-          <tbody>
-            <% tokens.forEach((t) => {
-                 const link = `${voteBaseUrl}/annual-vote/${t.token}`;
-                 const waDigits = (t.player.whatsapp || "").replace(/[^0-9]/g, "");
-                 const msg = `Fala ${t.player.name}! Seu link para votar nos melhores do ano ${year}: ${link}`;
-                 const waUrl = waDigits ? `https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}` : null;
-            %>
-              <tr class="border-b border-horriver-border/40 last:border-0">
-                <td class="py-2 pr-3 text-horriver-light"><%= t.player.name %></td>
-                <td class="py-2 pr-3">
-                  <a href="<%= link %>" target="_blank" class="text-horriver-orange hover:underline break-all"><%= link %></a>
-                </td>
-                <td class="py-2 pr-3">
-                  <% if (waUrl) { %>
-                    <a href="<%= waUrl %>" target="_blank" class="inline-flex items-center px-3 py-1 rounded-full bg-horriver-red text-white hover:bg-horriver-orange transition">
-                      Mandar link
-                    </a>
-                  <% } else { %>
-                    <span class="status-chip status-warning">Sem numero</span>
-                  <% } %>
-                </td>
-                <td class="py-2 pr-3 whitespace-nowrap">
-                  <span class="status-chip <%= t.usedAt ? 'status-ok' : 'status-pending' %>"><%= t.usedAt ? "Sim" : "Não" %></span>
-                </td>
-
-                <td class="py-2 pr-3" style="min-width:240px">
-                  <% if (t.usedAt) { %>
-                    <p class="text-xs <%= t.excludedAt ? 'text-red-300' : 'text-emerald-300' %>"><%= t.excludedAt ? 'Desconsiderado' : 'Válido' %></p>
-                    <% if (t.excludedAt) { %><p class="text-xs text-horriver-gray">Motivo: <%= t.exclusionReason %> · <%= fmtDateTimeBR(t.excludedAt) %></p><% } %>
-                    <details class="my-2"><summary class="cursor-pointer text-horriver-orange">Ver escolhas</summary>
-                      <ul class="space-y-1"><% t.picks.forEach(pick => { %><li><%= pick.category === 'MELHOR_JOGADOR' ? 'Melhor do ano' : (positions.find(p => p.key === pick.category)?.label || pick.category) %>: <%= pick.player.name %></li><% }) %></ul>
-                    </details>
+    <section class="bg-black/40 border border-horriver-border rounded-2xl p-4 space-y-3" aria-labelledby="ballotsHeading">
+      <div><h2 id="ballotsHeading" class="font-semibold text-lg text-horriver-light">Links de votação</h2><p class="text-xs text-horriver-gray">Confira as escolhas de cada eleitor e acompanhe quem já participou.</p></div>
+      <div class="ballot-list">
+        <% tokens.forEach((t) => {
+          const link = `${voteBaseUrl}/annual-vote/${t.token}`;
+          const waDigits = (t.player.whatsapp || "").replace(/[^0-9]/g, "");
+          const msg = `Fala ${t.player.name}! Seu link para votar nos melhores do ano ${year}: ${link}`;
+          const waUrl = waDigits ? `https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}` : null;
+          const categories = [{ key: 'MELHOR_JOGADOR', label: 'Melhor do ano' }, ...positions];
+        %>
+          <article class="ballot <%= t.usedAt ? (t.excludedAt ? 'excluded-vote' : 'voted') : '' %>" aria-label="Voto de <%= t.player.name %>">
+            <header class="ballot-head">
+              <div class="ballot-person"><span class="ballot-avatar" aria-hidden="true"><%= t.player.name.trim().split(/\s+/).slice(0,2).map(n => n[0]).join('') %></span><div><h3 class="ballot-name"><%= t.player.name %></h3><span class="ballot-status <%= t.usedAt ? (t.excludedAt ? 'excluded' : 'valid') : '' %>"><%= t.usedAt ? (t.excludedAt ? 'Já votou · Desconsiderado' : '✓ Já votou') : 'Aguardando voto' %></span></div></div>
+              <div class="ballot-actions"><a href="<%= link %>" target="_blank" rel="noopener" class="ballot-link" aria-label="Abrir link de votação de <%= t.player.name %>">Abrir link ↗</a><% if (waUrl) { %><a href="<%= waUrl %>" target="_blank" rel="noopener" class="ballot-link send" aria-label="Mandar link para <%= t.player.name %> no WhatsApp">Mandar link</a><% } else { %><span class="ballot-status">Sem número</span><% } %></div>
+            </header>
+            <% if (t.usedAt) { %>
+              <details class="ballot-details">
+                <summary>Ver escolhas <span class="text-horriver-gray">· <%= t.picks.length %> categorias</span></summary>
+                <ul class="ballot-picks">
+                  <% categories.forEach(category => { const pick = t.picks.find(p => p.category === category.key); %>
+                    <li class="ballot-pick <%= category.key === 'MELHOR_JOGADOR' ? 'best' : '' %>"><span class="ballot-category"><%= category.label %></span><strong class="ballot-choice"><%= pick ? pick.player.name : 'Sem escolha registrada' %></strong></li>
+                  <% }) %>
+                </ul>
+                <% if (t.excludedAt) { %><p class="ballot-exclusion">Motivo: <%= t.exclusionReason %> · <%= fmtDateTimeBR(t.excludedAt) %></p><% } %>
+                <details class="ballot-review"><summary>Revisar validade do voto</summary>
                     <form method="POST" action="/admin/annual-vote/<%= session.id %>/tokens/<%= t.id %>/moderate" class="space-y-2" onsubmit="return confirm('<%= t.excludedAt ? 'Reativar esta cédula na apuração?' : 'Desconsiderar todas as escolhas desta cédula? O registro será preservado.' %>');">
                       <% if (typeof csrfToken !== 'undefined' && csrfToken) { %><input type="hidden" name="_csrf" value="<%= csrfToken %>" /><% } %>
                       <input type="hidden" name="action" value="<%= t.excludedAt ? 'restore' : 'exclude' %>" />
                       <% if (!t.excludedAt) { %><label class="block">Motivo<input type="text" name="reason" required maxlength="500" class="block w-full bg-horriver-dark border border-horriver-border rounded px-2 py-1 text-horriver-light" placeholder="Explique o motivo da revisão" /></label><% } %>
                       <button type="submit" class="px-3 py-1 rounded-full border border-horriver-border text-horriver-orange"><%= t.excludedAt ? 'Reativar voto' : 'Desconsiderar voto' %></button>
                     </form>
-                  <% } else { %><span class="text-horriver-gray">Aguardando voto</span><% } %>
-                </td>
-              </tr>
-            <% }) %>
-          </tbody>
-        </table>
+                </details>
+              </details>
+            <% } %>
+          </article>
+        <% }) %>
       </div>
-    </div>
+    </section>
   <% } %>
 </section>
 
 <script>
   (() => {
-    const btn = document.getElementById("exportAnnualAwardsBtn");
-    if (!btn) return;
-
+    document.querySelectorAll('#exportAnnualAwardsBtn, [data-annual-export]').forEach(btn => {
     btn.addEventListener("click", async () => {
       const original = btn.textContent;
       btn.disabled = true;
       btn.textContent = "Gerando...";
       try {
-        const res = await fetch(`/share/annual-awards.jpg?sessionId=${btn.dataset.sessionId}&v=${Date.now()}`);
+        const res = await fetch(`/share/${btn.dataset.annualExport === 'partial' ? 'annual-partial' : 'annual-awards'}.jpg?sessionId=${btn.dataset.sessionId}&v=${Date.now()}`);
         if (!res.ok) throw new Error(`Erro ${res.status}`);
         const url = URL.createObjectURL(await res.blob());
         const a = document.createElement("a");
@@ -387,6 +418,7 @@
         btn.textContent = original;
         btn.disabled = false;
       }
+    });
     });
   })();
 </script>
@@ -412,25 +444,4 @@
     form.addEventListener("change", sync);
     sync();
   })();
-</script>
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script>
-(() => {
-  const source = document.getElementById('annualChartData');
-  if (!source || typeof Chart === 'undefined') return;
-  const colors = ['#ff6b6b','#f4d35e','#4ecdc4','#5dade2','#af7ac5','#f39c12','#2ecc71','#e67e22','#1abc9c','#3498db','#9b59b6','#e74c3c'];
-  JSON.parse(source.textContent).forEach((chart, index) => {
-    const canvas = document.getElementById('annualChart' + index);
-    if (!canvas || !chart.rows.length) return;
-    new Chart(canvas, {
-      type: 'pie',
-      data: { labels: chart.rows.map(r => r.name), datasets: [{ data: chart.rows.map(r => r.votes), backgroundColor: chart.rows.map((_,i) => colors[i % colors.length]), borderColor: 'rgba(15,17,21,0.9)', borderWidth: 2 }] },
-      options: { responsive: true, maintainAspectRatio: false, plugins: {
-        legend: { position: 'bottom', labels: { color: 'rgba(245,245,245,0.8)', boxWidth: 12, font: { size: 11 } } },
-        tooltip: { callbacks: { label: ctx => { const total = ctx.dataset.data.reduce((a,b) => a+b,0); return ctx.label + ': ' + ctx.raw + ' votos (' + (100*ctx.raw/total).toFixed(1) + '%)'; } } }
-      } }
-    });
-  });
-})();
 </script>
