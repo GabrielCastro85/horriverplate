@@ -771,35 +771,27 @@ router.get("/fotos", async (req, res) => {
 // ==============================
 router.get("/hall-da-fama", async (req, res) => {
   try {
-    const players = await prisma.player.findMany({
-      where: { isHallOfFame: true },
-      orderBy: [{ hallInductedAt: "desc" }, { name: "asc" }],
-      include: {
-        achievements: { include: { achievement: true } },
-      },
-    });
-
-    // Campe–es da temporada mais recente (premiação oficial)
     const seasonAwards = await prisma.seasonAward.findMany({
       include: { player: true },
       orderBy: [{ year: "desc" }, { category: "asc" }],
     });
 
+    const seasonYears = [...new Set(seasonAwards.map(award => award.year))].sort((a, b) => b - a);
+    const requestedYear = Number(req.query.year);
+    const selectedSeasonYear = seasonYears.includes(requestedYear) ? requestedYear : (seasonYears[0] || null);
     let latestSeasonYear = null;
-    let latestSeasonAwards = [];
+    let selectedSeasonAwards = [];
     let hallFeatured = null;
-    let latestSeasonPlayerStats = {};
-    let previousSeasonYear = null;
-    let previousSeasonAwards = [];
+    let seasonPlayerStats = {};
     let seasonHistory = [];
     if (seasonAwards.length) {
       latestSeasonYear = seasonAwards[0].year;
-      latestSeasonAwards = seasonAwards.filter(
-        (a) => a.year === latestSeasonYear
+      selectedSeasonAwards = seasonAwards.filter(
+        (a) => a.year === selectedSeasonYear
       );
 
       const byCategory = (cat) =>
-        latestSeasonAwards.find((a) => a.category === cat) || null;
+        selectedSeasonAwards.find((a) => a.category === cat) || null;
 
       // categorias seguem o enum SeasonAwardCategory (uppercase)
       hallFeatured = {
@@ -815,8 +807,8 @@ router.get("/hall-da-fama", async (req, res) => {
 
       // Stats da temporada em destaque (evita mostrar totais da carreira na UI).
       // Faixa anual no fuso de Sao Paulo (UTC-3) para manter consistencia com o resto do app.
-      const seasonStart = new Date(Date.UTC(latestSeasonYear, 0, 1, 3, 0, 0, 0));
-      const seasonEnd = new Date(Date.UTC(latestSeasonYear + 1, 0, 1, 3, 0, 0, 0));
+      const seasonStart = new Date(Date.UTC(selectedSeasonYear, 0, 1, 3, 0, 0, 0));
+      const seasonEnd = new Date(Date.UTC(selectedSeasonYear + 1, 0, 1, 3, 0, 0, 0));
       const featuredPlayerIds = Array.from(
         new Set(
           Object.values(hallFeatured)
@@ -846,8 +838,9 @@ router.get("/hall-da-fama", async (req, res) => {
           },
         });
 
-        latestSeasonPlayerStats = featuredPlayerIds.reduce((acc, playerId) => {
+        seasonPlayerStats = featuredPlayerIds.reduce((acc, playerId) => {
           acc[playerId] = {
+            matches: 0,
             goals: 0,
             assists: 0,
             photos: 0,
@@ -860,8 +853,9 @@ router.get("/hall-da-fama", async (req, res) => {
         for (const s of seasonStats) {
         if (!s.present) continue;
 
-        const current = latestSeasonPlayerStats[s.playerId];
+        const current = seasonPlayerStats[s.playerId];
         if (!current) continue;
+        current.matches += 1;
         current.goals += s.goals || 0;
         current.assists += s.assists || 0;
           if (s.appearedInPhoto) current.photos += 1;
@@ -877,19 +871,10 @@ router.get("/hall-da-fama", async (req, res) => {
 
         for (const [playerIdRaw, bucket] of Object.entries(ratingBuckets)) {
           const playerId = Number(playerIdRaw);
-          if (!latestSeasonPlayerStats[playerId]) continue;
-          latestSeasonPlayerStats[playerId].ratingAvg =
+          if (!seasonPlayerStats[playerId]) continue;
+          seasonPlayerStats[playerId].ratingAvg =
             bucket.count > 0 ? bucket.sum / bucket.count : 0;
         }
-      }
-
-      // pega o ano anterior (se existir) para histórico
-      const otherYear = seasonAwards.find((a) => a.year < latestSeasonYear);
-      if (otherYear) {
-        previousSeasonYear = otherYear.year;
-        previousSeasonAwards = seasonAwards.filter(
-          (a) => a.year === previousSeasonYear
-        );
       }
 
       // agrupa todos os anos para histórico completo
@@ -900,7 +885,7 @@ router.get("/hall-da-fama", async (req, res) => {
         return acc;
       }, {});
       seasonHistory = Object.entries(awardsByYear)
-        .filter(([year]) => Number(year) !== latestSeasonYear) // j– exibimos a mais recente em destaque
+        .filter(([year]) => Number(year) !== selectedSeasonYear) // A temporada selecionada já aparece em destaque.
         .sort((a, b) => Number(b[0]) - Number(a[0]))
         .map(([year, awards]) => ({
           year: Number(year),
@@ -916,13 +901,12 @@ router.get("/hall-da-fama", async (req, res) => {
     res.render("hall_da_fama", {
       title: "Hall da Fama",
       activePage: "hall",
-      players,
+      seasonYears,
+      selectedSeasonYear,
       latestSeasonYear,
-      latestSeasonAwards,
+      selectedSeasonAwards,
       hallFeatured,
-      latestSeasonPlayerStats,
-      previousSeasonYear,
-      previousSeasonAwards,
+      seasonPlayerStats,
       seasonHistory,
       retiredPlayers,
     });

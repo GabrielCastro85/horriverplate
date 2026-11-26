@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const { enqueueExport } = require("./exportQueue");
 
 process.env.PUPPETEER_CACHE_DIR =
   process.env.PUPPETEER_CACHE_DIR ||
@@ -50,7 +51,44 @@ const DEFAULT_JPEG_QUALITY = clampNumber(
   94
 );
 
-let imageQueue = Promise.resolve();
+const MAX_CAPTURE_PIXELS = clampNumber(Number(process.env.SHARE_IMAGE_MAX_PIXELS) || 3000000, 500000, 8000000);
+const MAX_CAPTURE_EDGE = 4096;
+const MAX_CAPTURE_DPR = clampNumber(Number(process.env.SHARE_IMAGE_MAX_DPR) || 1.25, 1, 1.75);
+
+function captureScale(width, height, requestedDpr, maxPixels = MAX_CAPTURE_PIXELS) {
+  if (!(width > 0 && height > 0) || !Number.isFinite(width * height)) throw new Error("Dimensões inválidas para a imagem.");
+  const scale = Math.min(requestedDpr, Math.sqrt(maxPixels / (Math.ceil(width) * Math.ceil(height))), MAX_CAPTURE_EDGE / Math.max(Math.ceil(width), Math.ceil(height)));
+  if (scale < 0.5) throw new Error("A imagem é muito extensa. Divida o conteúdo em imagens menores.");
+  return Math.floor(scale * 1000) / 1000;
+}
+
+function containerMemory() {
+  for (const [usageFile, limitFile] of [
+    ["/sys/fs/cgroup/memory.current", "/sys/fs/cgroup/memory.max"],
+    ["/sys/fs/cgroup/memory/memory.usage_in_bytes", "/sys/fs/cgroup/memory/memory.limit_in_bytes"],
+  ]) {
+    try {
+      const used = Number(fs.readFileSync(usageFile, "utf8").trim());
+      const limit = Number(fs.readFileSync(limitFile, "utf8").trim());
+      if (Number.isFinite(used) && Number.isFinite(limit) && limit > 0 && limit < 1e14) return { used, limit };
+    } catch (_) {}
+  }
+  return null;
+}
+
+async function closeBrowser(browser) {
+  if (!browser) return;
+  const process = browser.process();
+  let timer;
+  try {
+    await Promise.race([
+      browser.close(),
+      new Promise(resolve => { timer = setTimeout(() => { if (process && process.exitCode === null) process.kill("SIGKILL"); resolve(); }, 5000); }),
+    ]);
+  } catch (error) {
+    if (process && process.exitCode === null) process.kill("SIGKILL");
+  } finally { clearTimeout(timer); }
+}
 
 function clampNumber(value, min, max) {
   if (!Number.isFinite(value)) return min;
@@ -108,9 +146,7 @@ function resolveBrowserExecutablePath() {
 }
 
 function enqueueImageJob(job) {
-  const run = imageQueue.then(job, job);
-  imageQueue = run.catch(() => {});
-  return run;
+  return enqueueExport(job);
 }
 
 function isLocalOrInlineResource(url, origin) {
@@ -202,7 +238,7 @@ async function renderImageJob({
 }) {
   const safeWidth = Math.max(320, Math.min(1600, Number(width) || 720));
   const safeHeight = Math.max(320, Math.min(2000, Number(height) || 1280));
-  const safeDpr = clampNumber(Number(deviceScaleFactor) || DEFAULT_DEVICE_SCALE_FACTOR, 1, 1.75);
+  const safeDpr = Math.min(MAX_CAPTURE_DPR, clampNumber(Number(deviceScaleFactor) || DEFAULT_DEVICE_SCALE_FACTOR, 1, 1.75));
   const safeQuality = clampNumber(Number(quality) || DEFAULT_JPEG_QUALITY, 80, 94);
   const safeTimeout = clampNumber(Number(timeout) || DEFAULT_TIMEOUT_MS, 5000, 60000);
   const outputType = type === "png" ? "png" : "jpeg";
@@ -213,6 +249,14 @@ async function renderImageJob({
     let browser = null;
     let page = null;
     let timeoutId = null;
+    let cancelled = false;
+    const memory = containerMemory();
+    if (memory) {
+      console.log(`${logPrefix} container used=${Math.round(memory.used / 1048576)}mb limit=${Math.round(memory.limit / 1048576)}mb`);
+      if (memory.limit - memory.used < 128 * 1048576) {
+        throw new Error("O servidor está ocupado. Aguarde alguns segundos antes de gerar a imagem.");
+      }
+    }
 
     console.log(`${logPrefix} queued`);
     console.log(`${logPrefix} start type=${outputType} viewport=${safeWidth}x${safeHeight} dpr=${safeDpr} q=${safeQuality} timeout=${safeTimeout}ms`);
@@ -220,6 +264,7 @@ async function renderImageJob({
 
     const timeoutPromise = new Promise((_, reject) => {
       timeoutId = setTimeout(() => {
+        cancelled = true;
         reject(new Error(`Tempo limite de ${safeTimeout}ms excedido ao gerar imagem.`));
       }, safeTimeout);
       if (typeof timeoutId.unref === "function") timeoutId.unref();
@@ -229,13 +274,19 @@ async function renderImageJob({
       const executablePath = resolveBrowserExecutablePath();
       browser = await puppeteer.launch({
         headless: "new",
+        timeout: safeTimeout,
         ...(executablePath ? { executablePath } : {}),
         args: PUPPETEER_ARGS,
       });
+      if (cancelled) {
+        await closeBrowser(browser);
+        browser = null;
+        throw new Error("Geração cancelada durante a abertura do navegador.");
+      }
       page = await browser.newPage();
       page.setDefaultTimeout(safeTimeout);
       page.setDefaultNavigationTimeout(safeTimeout);
-      await page.setViewport({ width: safeWidth, height: safeHeight, deviceScaleFactor: safeDpr });
+      await page.setViewport({ width: safeWidth, height: safeHeight, deviceScaleFactor: 1 });
       if (cookies.length) await page.setCookie(...cookies);
       await blockUnneededRequests(page, { allowScripts, allowExternalImages, origin });
 
@@ -282,6 +333,11 @@ async function renderImageJob({
         await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       }
 
+      const bounds = await target.boundingBox();
+      if (!bounds) throw new Error("Imagem sem dimensões visíveis.");
+      const captureDpr = captureScale(bounds.width, bounds.height, safeDpr);
+      await page.setViewport({ width: safeWidth, height: safeHeight, deviceScaleFactor: captureDpr });
+      console.log(`${logPrefix} capture ${Math.ceil(bounds.width * captureDpr)}x${Math.ceil(bounds.height * captureDpr)} dpr=${captureDpr}`);
       const screenshotOptions = outputType === "jpeg"
         ? { type: "jpeg", quality: safeQuality, optimizeForSpeed: false }
         : { type: "png", omitBackground: false };
@@ -300,14 +356,13 @@ async function renderImageJob({
       throw err;
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
-      if (page) {
-        await page.close().catch((err) => console.warn(`${logPrefix} page close failed:`, err.message));
-        page = null;
-      }
-      if (browser) {
-        await browser.close().catch((err) => console.warn(`${logPrefix} browser close failed:`, err.message));
-        browser = null;
-      }
+      cancelled = true;
+      // Closing Chromium interrupts ongoing page work. Await it before releasing
+      // the queue slot, including a browser launch that finished after timeout.
+      await closeBrowser(browser);
+      await workPromise.catch(() => {});
+      page = null;
+      browser = null;
       console.log(`${logPrefix} memory after ${formatMemoryUsage()}`);
       runGarbageCollection(logPrefix);
     }
@@ -324,6 +379,7 @@ function renderImageFromUrl(options) {
 
 module.exports = {
   PUPPETEER_ARGS,
+  captureScale,
   enqueueImageJob,
   formatMemoryUsage,
   renderImageFromHtml,

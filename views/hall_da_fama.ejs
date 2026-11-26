@@ -1,259 +1,93 @@
 <%
-  const labelMap = {
-    best: "Melhor jogador",
-    scorer: "Artilheiro",
-    assist: "Assistente",
-    photos: "Rei das fotos",
-    goalie: "Melhor goleiro",
-    defender: "Melhor zagueiro",
-    midfielder: "Melhor meia",
-    forward: "Melhor atacante",
-  };
-
   const featured = hallFeatured || {};
-  const seasonStats = latestSeasonPlayerStats || {};
-
-  const catLabel = {
-    MELHOR_JOGADOR: "Melhor jogador",
-    ARTILHEIRO: "Artilheiro",
-    ASSISTENTE: "Assistente",
-    REI_DAS_FOTOS: "Rei das fotos",
-    MELHOR_GOLEIRO: "Melhor goleiro",
-    MELHOR_ZAGUEIRO: "Melhor zagueiro",
-    MELHOR_MEIA: "Melhor meia",
-    MELHOR_ATACANTE: "Melhor atacante",
-  };
-
-  const getSeasonPlayerStats = (playerId) => {
-    if (!playerId) return { goals: 0, assists: 0, photos: 0, ratingAvg: 0 };
-    return seasonStats[playerId] || { goals: 0, assists: 0, photos: 0, ratingAvg: 0 };
-  };
-
-  const statValue = (award) => {
-    if (!award || !award.player) return null;
-    const s = getSeasonPlayerStats(award.player.id);
-    const cat = (award.category || "").toLowerCase();
-    switch (cat) {
-      case "artilheiro":
-        return s.goals || 0;
-      case "assistente":
-        return s.assists || 0;
-      case "rei_das_fotos":
-        return s.photos || 0;
-      default:
-        return null;
-    }
-  };
+  const statsFor = player => seasonPlayerStats[player?.id] || { matches: 0, goals: 0, assists: 0, photos: 0, ratingAvg: 0 };
+  const initials = player => String(player?.name || 'HP').trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('');
+  const displayName = player => player?.nickname || player?.name || 'A definir';
+  const hero = featured.best?.player;
+  const heroStats = statsFor(hero);
 %>
-
-<section class="max-w-6xl mx-auto space-y-10 animate-fadeIn">
-  <header class="text-center space-y-2">
-    <p class="text-sm text-horriver-gray">Imortais da Horriver Plate</p>
-    <h1 class="text-3xl md:text-4xl font-title text-horriver-light">Hall da Fama</h1>
+<link rel="stylesheet" href="/css/hall-of-fame.css?v=2-<%= assetVersion %>" />
+<section class="hf-page">
+  <header class="hf-header">
+    <div><p class="hf-eyebrow">Horriver Plate · Nossa história</p><h1>Hall da <span>Fama</span></h1><p class="hf-subtitle">O talento passa pelo campo. Os nomes ficam na história.</p></div>
+    <div class="hf-header-mark" aria-hidden="true">HP<span>LEGADO</span></div>
   </header>
 
-  <% if (featured.best && featured.best.player) { 
-       const hero = featured.best.player;
-       const heroSeason = getSeasonPlayerStats(hero.id);
-    %>
-    <div class="relative overflow-hidden rounded-3xl border border-horriver-orange/40 bg-gradient-to-br from-black/80 via-black/60 to-horriver-red/20 shadow-card-soft">
-      <div class="absolute inset-0 pointer-events-none">
-        <div class="absolute -top-32 -left-16 w-72 h-72 bg-horriver-orange/20 blur-3xl rounded-full"></div>
-        <div class="absolute -bottom-40 right-0 w-80 h-80 bg-horriver-red/25 blur-3xl rounded-full"></div>
-      </div>
-      <div class="relative grid md:grid-cols-2 gap-6 p-6 md:p-8 items-center">
-        <div class="space-y-3">
-          <p class="text-xs text-horriver-orange uppercase tracking-[0.2em]">Melhor jogador</p>
-          <h2 class="text-3xl md:text-4xl text-horriver-light font-semibold"><%= hero.name %></h2>
-          <% if (hero.nickname) { %>
-            <p class="text-horriver-gray text-sm">(<%= hero.nickname %>)</p>
-          <% } %>
-          <p class="text-[11px] text-horriver-gray/80">Temporada <%= latestSeasonYear %></p>
-
-          <div class="grid grid-cols-2 gap-3 text-sm">
-            <div class="bg-black/40 border border-horriver-border/60 rounded-xl px-3 py-2">
-              <p class="text-horriver-gray text-[11px]">Posição</p>
-              <p class="text-horriver-orange font-semibold"><%= hero.position %></p>
+  <% if (seasonYears.length) { %>
+    <nav class="hf-seasons" aria-label="Temporadas premiadas">
+      <span class="hf-eyebrow">Temporada</span>
+      <div class="hf-season-links"><% seasonYears.forEach(year => { %><a href="/hall-da-fama?year=<%= year %>" <%- year === selectedSeasonYear ? 'aria-current="page"' : '' %>><%= year %><% if (year === latestSeasonYear) { %><span>Mais recente</span><% } %></a><% }) %></div>
+    </nav>
+    <section aria-labelledby="hf-season-title">
+      <div class="hf-section-heading"><div><p class="hf-eyebrow">Premiação oficial</p><h2 id="hf-season-title">Os nomes de <%= selectedSeasonYear %></h2></div><span class="hf-edition"><%= String(selectedSeasonYear).slice(-2) %></span></div>
+      <% if (hero) { %>
+        <article class="hf-hero">
+          <div class="hf-hero-content">
+            <span class="hf-champion-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v5c0 4-2 6-4 6s-4-2-4-6V3Zm0 2H4v2c0 3 2 4 5 4m7-6h4v2c0 3-2 4-5 4m-3 3v5m-4 2h8"/></svg>Melhor jogador do ano</span>
+            <p class="hf-hero-season">TEMPORADA <%= selectedSeasonYear %></p>
+            <h3><%= displayName(hero) %></h3>
+            <% if (hero.nickname && hero.nickname !== hero.name) { %><p class="hf-real-name"><%= hero.name %></p><% } %>
+            <p class="hf-position"><%= hero.position || 'Jogador' %><span>•</span>Horriver Plate</p>
+            <div class="hf-hero-stats">
+              <div><strong><%= heroStats.matches ? heroStats.goals : '—' %></strong><span>Gols</span></div>
+              <div><strong><%= heroStats.matches ? heroStats.assists : '—' %></strong><span>Assistências</span></div>
+              <div><strong><%= heroStats.ratingAvg ? heroStats.ratingAvg.toFixed(2).replace('.', ',') : '—' %></strong><span>Nota média</span></div>
             </div>
-            <div class="bg-black/40 border border-horriver-border/60 rounded-xl px-3 py-2">
-              <p class="text-horriver-gray text-[11px]">Média</p>
-              <p class="text-horriver-light font-semibold"><%= (heroSeason.ratingAvg || 0).toFixed(2) %></p>
-            </div>
-            <div class="bg-black/40 border border-horriver-border/60 rounded-xl px-3 py-2">
-              <p class="text-horriver-gray text-[11px]">Gols</p>
-              <p class="text-horriver-light font-semibold"><%= heroSeason.goals || 0 %></p>
-            </div>
-            <div class="bg-black/40 border border-horriver-border/60 rounded-xl px-3 py-2">
-              <p class="text-horriver-gray text-[11px]">Assist.</p>
-              <p class="text-horriver-light font-semibold"><%= heroSeason.assists || 0 %></p>
-            </div>
+            <% if (!heroStats.matches) { %><p class="hf-real-name" style="margin-top:12px">Estatísticas desta temporada não disponíveis.</p><% } %>
           </div>
-        </div>
-        <div class="relative">
-          <div class="absolute -inset-4 bg-horriver-orange/15 blur-3xl rounded-full"></div>
-          <div class="relative w-full h-64 md:h-80 overflow-hidden rounded-2xl border-2 border-horriver-orange shadow-card-soft bg-black/60">
-            <% if (hero.photoUrl) { %>
-              <img
-                src="<%= thumbUrl(hero.photoUrl, 480) %>"
-                srcset="<%= thumbUrl(hero.photoUrl, 480) %> 1x, <%= thumbUrl(hero.photoUrl, 960) %> 2x"
-                sizes="240px"
-                class="w-full h-full object-cover object-top"
-              />
-            <% } else { %>
-              <div class="w-full h-full bg-black/50"></div>
-            <% } %>
+          <div class="hf-hero-portrait hf-photo">
+            <span class="hf-initials" aria-hidden="true"><%= initials(hero) %></span>
+            <% if (hero.photoUrl) { %><img src="<%= thumbUrl(hero.photoUrl, 720) %>" alt="<%= hero.name %>" fetchpriority="high" /><% } %>
+            <div class="hf-portrait-caption"><span>O destaque da temporada</span><strong><%= selectedSeasonYear %></strong></div>
           </div>
-        </div>
-      </div>
-    </div>
-  <% } %>
+        </article>
+      <% } else { %><div class="hf-empty">O melhor jogador desta temporada ainda não foi publicado.</div><% } %>
 
-  <div class="grid md:grid-cols-3 gap-4">
-    <% [["scorer","Artilheiro"], ["assist","Assistente"], ["photos","Rei das fotos"]].forEach(([key,label]) => { 
-         const award = featured[key];
-         const val = statValue(award);
-    %>
-      <div class="card-inner rounded-3xl p-5 border border-horriver-border/60 bg-black/50 shadow-card-soft">
-        <p class="text-xs text-horriver-orange uppercase tracking-[0.2em]"><%= label %></p>
-        <% if (award && award.player) { %>
-          <div class="mt-3 flex items-center gap-3">
-            <div class="w-14 h-14 rounded-xl overflow-hidden border border-horriver-orange/70">
-              <% if (award.player.photoUrl) { %>
-                <img
-                  src="<%= thumbUrl(award.player.photoUrl, 240) %>"
-                  srcset="<%= thumbUrl(award.player.photoUrl, 240) %> 1x, <%= thumbUrl(award.player.photoUrl, 480) %> 2x"
-                  sizes="120px"
-                  class="w-full h-full object-cover"
-                />
-              <% } else { %>
-                <div class="w-full h-full bg-black/40"></div>
-              <% } %>
-            </div>
-            <div class="flex-1">
-              <p class="text-sm text-horriver-light font-semibold"><%= award.player.name %></p>
-              <% if (award.player.nickname) { %>
-                <p class="text-[11px] text-horriver-gray">(<%= award.player.nickname %>)</p>
-              <% } %>
-              <% if (val !== null) { %>
-                <p class="text-[11px] text-horriver-orange mt-1">
-                  <%= label === "Artilheiro" ? "Gols" : label === "Assistente" ? "Assistências" : "Fotos" %>: <%= val %>
-                </p>
-              <% } %>
-            </div>
-          </div>
-        <% } else { %>
-          <p class="text-sm text-horriver-gray mt-2">Não definido na temporada.</p>
-        <% } %>
-      </div>
-    <% }) %>
-  </div>
-
-  <div class="grid md:grid-cols-2 gap-4">
-    <% [["goalie","Melhor goleiro"], ["defender","Melhor zagueiro"], ["midfielder","Melhor meia"], ["forward","Melhor atacante"]].forEach(([key,label]) => { 
-         const award = featured[key];
-    %>
-      <div class="card-inner rounded-3xl p-5 border border-horriver-border/60 bg-black/40 shadow-card-soft flex items-center gap-4">
-        <div class="w-16 h-16 rounded-xl overflow-hidden border border-horriver-orange/60">
-          <% if (award && award.player && award.player.photoUrl) { %>
-            <img
-              src="<%= thumbUrl(award.player.photoUrl, 280) %>"
-              srcset="<%= thumbUrl(award.player.photoUrl, 280) %> 1x, <%= thumbUrl(award.player.photoUrl, 560) %> 2x"
-              sizes="140px"
-              class="w-full h-full object-cover"
-            />
-          <% } else { %>
-            <div class="w-full h-full bg-black/40"></div>
-          <% } %>
-        </div>
-        <div class="flex-1">
-          <p class="text-xs text-horriver-orange uppercase tracking-[0.2em]"><%= label %></p>
-          <% if (award && award.player) { %>
-            <p class="text-sm text-horriver-light font-semibold"><%= award.player.name %></p>
-            <% if (award.player.nickname) { %>
-              <p class="text-[11px] text-horriver-gray">(<%= award.player.nickname %>)</p>
-            <% } %>
-          <% } else { %>
-            <p class="text-sm text-horriver-gray">Não definido.</p>
-          <% } %>
-        </div>
-      </div>
-    <% }) %>
-  </div>
-
-  <section class="space-y-3">
-    <div class="flex items-center justify-between">
-      <h2 class="text-xl md:text-2xl font-title text-horriver-light">Histórico de temporadas</h2>
-      <p class="text-xs text-horriver-gray">Prêmios oficiais de anos anteriores.</p>
-    </div>
-    <% if (!seasonHistory || !seasonHistory.length) { %>
-      <p class="text-sm text-horriver-gray">Nenhum histórico disponível.</p>
-    <% } else { %>
-      <div class="space-y-4">
-        <% seasonHistory.forEach(({ year, awards }) => { %>
-          <div class="rounded-2xl border border-horriver-border/60 bg-black/40 shadow-card-soft">
-            <div class="flex items-center justify-between px-4 py-3 border-b border-horriver-border/40">
-              <h3 class="text-lg text-horriver-light font-semibold">Temporada <%= year %></h3>
-            </div>
-            <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-4 p-4">
-              <% awards.forEach((a) => { %>
-                <div class="rounded-xl border border-horriver-border/50 bg-black/30 p-3 space-y-2">
-                  <p class="text-[11px] uppercase tracking-[0.2em] text-horriver-orange">
-                    <%= catLabel[a.category] || a.category %>
-                  </p>
-                  <% if (a.player) { %>
-                    <p class="text-sm text-horriver-light font-semibold"><%= a.player.name %></p>
-                    <% if (a.player.nickname) { %>
-                      <p class="text-[11px] text-horriver-gray">(<%= a.player.nickname %>)</p>
-                    <% } %>
-                    <p class="text-[11px] text-horriver-gray uppercase"><%= a.player.position %></p>
-                  <% } else { %>
-                    <p class="text-sm text-horriver-gray">Sem jogador definido.</p>
-                  <% } %>
-                </div>
-              <% }); %>
-            </div>
-          </div>
-        <% }); %>
-      </div>
-    <% } %>
-  </section>
-
-  <section class="space-y-3">
-    <div class="flex items-center justify-between">
-      <h2 class="text-xl md:text-2xl font-title text-horriver-light">Aposentados</h2>
-      <p class="text-xs text-horriver-gray">Jogadores que deixaram a pelada (stats continuam salvos).</p>
-    </div>
-    <% if (!retiredPlayers || !retiredPlayers.length) { %>
-      <p class="text-sm text-horriver-gray">Nenhum aposentado registrado.</p>
-    <% } else { %>
-      <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
-        <% retiredPlayers.forEach(p => { %>
-          <div class="card-inner rounded-3xl p-4 border border-horriver-border/60 bg-black/40 shadow-card-soft flex gap-3">
-            <div class="w-16 h-16 rounded-xl overflow-hidden border border-horriver-orange/50 bg-black/50">
-              <% if (p.photoUrl) { %>
-                <img
-                  src="<%= thumbUrl(p.photoUrl, 200) %>"
-                  srcset="<%= thumbUrl(p.photoUrl, 200) %> 1x, <%= thumbUrl(p.photoUrl, 400) %> 2x"
-                  sizes="100px"
-                  class="w-full h-full object-cover"
-                />
-              <% } else { %>
-                <div class="w-full h-full flex items-center justify-center text-horriver-gray text-xs">Sem foto</div>
-              <% } %>
-            </div>
-            <div class="flex-1 space-y-1">
-              <p class="text-sm text-horriver-light font-semibold"><%= p.name %></p>
-              <% if (p.nickname) { %>
-                <p class="text-[11px] text-horriver-gray">(<%= p.nickname %>)</p>
-              <% } %>
-              <p class="text-[11px] text-horriver-orange uppercase"><%= p.position %></p>
-              <span class="inline-block text-[11px] text-horriver-gray">Aposentado</span>
-            </div>
-          </div>
+      <div class="hf-section-heading hf-section-heading-small"><div><p class="hf-eyebrow">Números que marcaram</p><h2>Os protagonistas</h2></div><p>Estatísticas da temporada <%= selectedSeasonYear %></p></div>
+      <div class="hf-record-grid">
+        <% [['scorer','Artilheiro','goals','gols','01'],['assist','Assistente','assists','assistências','02'],['photos','Rei das fotos','photos','fotos','03']].forEach(([key,label,field,unit,number]) => { const player = featured[key]?.player; %>
+          <article class="hf-record">
+            <div class="hf-card-top"><p class="hf-eyebrow"><%= label %></p><span><%= number %></span></div>
+            <% if (player) { %>
+              <div class="hf-record-person"><div class="hf-photo hf-record-photo"><span class="hf-initials" aria-hidden="true"><%= initials(player) %></span><% if (player.photoUrl) { %><img src="<%= thumbUrl(player.photoUrl, 280) %>" alt="<%= player.name %>" loading="lazy" /><% } %></div><div><h3><%= displayName(player) %></h3><p><%= player.position || 'Jogador' %></p></div></div>
+              <div class="hf-record-number"><strong><%= statsFor(player).matches ? statsFor(player)[field] : '—' %></strong><span><%= unit %></span></div>
+            <% } else { %><p class="hf-unpublished">Prêmio ainda não publicado.</p><% } %>
+          </article>
         <% }) %>
       </div>
-    <% } %>
-  </section>
 
-  <!-- Listagem de Hall da Fama removida conforme solicitado -->
+      <div class="hf-section-heading hf-section-heading-small"><div><p class="hf-eyebrow">Talento em cada posição</p><h2>Os melhores do campo</h2></div><p>Vencedores dos prêmios individuais</p></div>
+      <% if (['goalie','defender','midfielder','forward'].some(key => featured[key]?.player)) { %>
+      <div class="hf-position-grid">
+        <% [['goalie','Melhor goleiro','GOL'],['defender','Melhor zagueiro','ZAG'],['midfielder','Melhor meia','MEI'],['forward','Melhor atacante','ATA']].forEach(([key,label,position]) => { const player = featured[key]?.player; %>
+          <article class="hf-player-card">
+            <div class="hf-photo hf-player-photo"><span class="hf-initials" aria-hidden="true"><%= player ? initials(player) : position %></span><% if (player?.photoUrl) { %><img src="<%= thumbUrl(player.photoUrl, 480) %>" alt="<%= player.name %>" loading="lazy" /><% } %><span class="hf-position-tag"><%= position %></span></div>
+            <div class="hf-player-info"><p class="hf-eyebrow"><%= label %></p><h3><%= player ? displayName(player) : 'Ainda não publicado' %></h3><% if (player?.nickname && player.nickname !== player.name) { %><p class="hf-real-name"><%= player.name %></p><% } %><span class="hf-player-year">Temporada <%= selectedSeasonYear %></span></div>
+          </article>
+        <% }) %>
+      </div>
+      <% } else { %><p class="hf-unpublished">Não há prêmios por posição registrados nesta temporada.</p><% } %>
+    </section>
+  <% } else { %><div class="hf-empty"><h2>A história está sendo escrita.</h2><p>As premiações aparecerão aqui assim que forem publicadas.</p></div><% } %>
+
+  <% if (seasonHistory.length) { %>
+    <section class="hf-history" aria-labelledby="hf-history-title">
+      <div class="hf-section-heading"><div><p class="hf-eyebrow">Memória da pelada</p><h2 id="hf-history-title">Outras temporadas</h2></div><p>Relembre quem fez história.</p></div>
+      <div class="hf-history-grid"><% seasonHistory.forEach(({year,awards}) => { const champion = awards.find(a => a.category === 'MELHOR_JOGADOR')?.player; %>
+        <a class="hf-history-card" href="/hall-da-fama?year=<%= year %>"><span class="hf-history-year"><%= year %></span><div class="hf-photo hf-history-photo"><span class="hf-initials" aria-hidden="true"><%= champion ? initials(champion) : 'HP' %></span><% if (champion?.photoUrl) { %><img src="<%= thumbUrl(champion.photoUrl, 160) %>" alt="" loading="lazy" /><% } %></div><div class="hf-history-label"><span>Melhor jogador</span><strong><%= champion ? displayName(champion) : 'Ainda não publicado' %></strong><span>Ver premiação completa →</span></div></a>
+      <% }) %></div>
+    </section>
+  <% } %>
+
+  <section class="hf-retired" aria-labelledby="hf-retired-title">
+    <div class="hf-section-heading"><div><p class="hf-eyebrow">Parte da nossa história</p><h2 id="hf-retired-title">Aposentados</h2></div><p>Saíram de campo. Ficaram na resenha.</p></div>
+    <% if (retiredPlayers.length) { %><div class="hf-retired-grid"><% retiredPlayers.forEach(player => { %><article class="hf-retired-card"><div class="hf-photo hf-history-photo"><span class="hf-initials" aria-hidden="true"><%= initials(player) %></span><% if (player.photoUrl) { %><img src="<%= thumbUrl(player.photoUrl, 160) %>" alt="<%= player.name %>" loading="lazy" /><% } %></div><div><h3><%= displayName(player) %></h3><p><%= player.position || 'Jogador' %> · Aposentado</p></div></article><% }) %></div><% } else { %><p class="hf-unpublished">Nenhum aposentado registrado.</p><% } %>
+  </section>
 </section>
+<script>
+  document.querySelectorAll('.hf-photo img').forEach(img => {
+    const fallback = () => { img.hidden = true; };
+    img.addEventListener('error', fallback, { once: true });
+    if (img.complete && !img.naturalWidth) fallback();
+  });
+</script>

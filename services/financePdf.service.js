@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const ejs = require("ejs");
+const { enqueueExport } = require("./exportQueue");
 
 process.env.PUPPETEER_CACHE_DIR =
   process.env.PUPPETEER_CACHE_DIR ||
@@ -107,7 +108,11 @@ async function renderDocumentHtml(document) {
   });
 }
 
-async function renderPdfBufferFromHtml(html, options = {}) {
+function renderPdfBufferFromHtml(html, options = {}) {
+  return enqueueExport(() => renderPdfJob(html, options));
+}
+
+async function renderPdfJob(html, options = {}) {
   await ensurePuppeteer();
 
   const executablePath = resolveBrowserExecutablePath();

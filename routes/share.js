@@ -5,6 +5,7 @@ const ejs = require("ejs");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
+const { createHash } = require("node:crypto");
 const { computeMatchRatingsAndAwards } = require("../utils/match_ratings");
 const { attachSelectionPhotos, computeMonthlySelectionResult } = require("../utils/monthly_selection");
 const { computeMonthlyVoteData } = require("../utils/monthly_vote");
@@ -18,6 +19,24 @@ const {
   renderImageFromUrl,
   viewportFor,
 } = require("../services/imageRenderer");
+const { enqueueExport } = require("../services/exportQueue");
+
+function registerExport(method, route, handler) {
+  router[method](route, (req, res, next) => {
+    enqueueExport(async () => {
+      if (res.destroyed) return;
+      return handler(req, res, next);
+    }).catch(error => {
+      if (res.headersSent || res.destroyed) return;
+      if (error.code === "EXPORT_QUEUE_FULL") {
+        res.setHeader("Retry-After", "10");
+        return sendImageError(res, error.message);
+      }
+      next(error);
+    });
+  });
+}
+
 const PUBLIC_DIR = path.resolve(__dirname, "../public");
 
 // ── Cache em disco para imagens geradas pelo Puppeteer ─────────────────────
@@ -96,7 +115,7 @@ const TEMPLATE = path.join(__dirname, "../views/share/player_card_test.ejs");
 const VOTING_TEMPLATE = path.join(__dirname, "../views/share/voting_result.ejs");
 
 // ── Debug: renderiza o HTML do card no browser ─────────────────────────────
-router.get("/player-card-test-html", async (req, res) => {
+registerExport("get", "/player-card-test-html", async (req, res) => {
   const playerId = parseInt(req.query.playerId, 10);
   if (isNaN(playerId)) return res.status(400).send("playerId inválido");
 
@@ -124,7 +143,7 @@ router.get("/player-card-test-html", async (req, res) => {
 });
 
 // ── JPEG via Puppeteer ──────────────────────────────────────────────────────
-router.get("/player-card-test.jpg", async (req, res) => {
+registerExport("get", "/player-card-test.jpg", async (req, res) => {
   const playerId = parseInt(req.query.playerId, 10);
   if (isNaN(playerId)) return res.status(400).send("playerId inválido");
 
@@ -172,7 +191,7 @@ router.get("/player-card-test.jpg", async (req, res) => {
   }
 });
 
-router.get("/player-card-test.png", (req, res) => {
+registerExport("get", "/player-card-test.png", (req, res) => {
   const qs = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
   return res.redirect(302, `/share/player-card-test.jpg${qs}`);
 });
@@ -210,12 +229,8 @@ async function buildVotingData(matchId) {
       let sourceBuffer = null;
 
       if (/^data:image\//i.test(player.photoUrl)) {
-        player.photoDataUri = player.photoUrl;
-        photoCache.set(cacheKey, player.photoUrl);
-        return;
-      }
-
-      if (/^https?:\/\//i.test(player.photoUrl)) {
+        sourceBuffer = Buffer.from(player.photoUrl.split(",")[1] || "", "base64");
+      } else if (/^https?:\/\//i.test(player.photoUrl)) {
         sourceBuffer = null;
       } else {
         const rel = player.photoUrl.replace(/^\/+/, "");
@@ -231,7 +246,7 @@ async function buildVotingData(matchId) {
         return;
       }
 
-      const photoBuffer = await sharp(sourceBuffer)
+      const photoBuffer = await sharp(sourceBuffer, { limitInputPixels: 24000000, sequentialRead: true })
         .rotate()
         .resize(220, 220, { fit: "cover", position: "center" })
         .jpeg({ quality: 88, mozjpeg: true })
@@ -246,19 +261,19 @@ async function buildVotingData(matchId) {
     }
   };
 
-  await Promise.all([
-    ...topScores.map((score) => embedPlayerPhoto(score.player || score.matchGuest)),
-    ...Object.values(result.awards || {}).map((award) => embedPlayerPhoto(award?.player)),
-    ...(result.weeklySelection || []).flatMap((group) =>
-      (group.players || []).map((entry) => embedPlayerPhoto(entry.player || entry.matchGuest))
-    ),
-  ]);
+  const photoPlayers = [
+    ...topScores.map(score => score.player || score.matchGuest),
+    ...Object.values(result.awards || {}).map(award => award?.player),
+    ...(result.weeklySelection || []).flatMap(group =>
+      (group.players || []).map(entry => entry.player || entry.matchGuest)),
+  ];
+  for (const player of photoPlayers) await embedPlayerPhoto(player);
 
   return { match, awards: result.awards, topScores, weeklySelection: result.weeklySelection || [] };
 }
 
 // ── Debug: renderiza o HTML do card de votação no browser ──────────────────
-router.get("/voting-result-html", async (req, res) => {
+registerExport("get", "/voting-result-html", async (req, res) => {
   const matchId = parseInt(req.query.matchId, 10);
   if (isNaN(matchId)) return res.status(400).send("matchId inválido");
 
@@ -287,7 +302,7 @@ router.get("/voting-result-html", async (req, res) => {
 });
 
 // ── JPEG via Puppeteer — resultado da votação ──────────────────────────────
-router.get("/voting-result.jpg", async (req, res) => {
+registerExport("get", "/voting-result.jpg", async (req, res) => {
   const matchId = parseInt(req.query.matchId, 10);
   if (isNaN(matchId)) return res.status(400).send("matchId inválido");
 
@@ -299,9 +314,9 @@ router.get("/voting-result.jpg", async (req, res) => {
   const cachedVoting = readCache(cacheKeyVoting);
   if (cachedVoting) {
     console.log(`[share:voting-result] cache hit match #${matchId} (${Date.now() - t0}ms)`);
-    const data = await buildVotingData(matchId);
-    const dateLabel = data
-      ? new Date(data.match.playedAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }).replace(/\//g, "-")
+    const match = await prisma.match.findUnique({ where: { id: matchId }, select: { playedAt: true } });
+    const dateLabel = match
+      ? new Date(match.playedAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }).replace(/\//g, "-")
       : matchId;
     return sendJpeg(res, cachedVoting, `resultado-votacao-${dateLabel}.jpg`);
   }
@@ -348,7 +363,7 @@ router.get("/voting-result.jpg", async (req, res) => {
   }
 });
 
-router.get("/voting-result.png", (req, res) => {
+registerExport("get", "/voting-result.png", (req, res) => {
   const qs = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
   return res.redirect(302, `/share/voting-result.jpg${qs}`);
 });
@@ -433,7 +448,7 @@ async function embedMonthlyWinnerPhoto(winner) {
       return;
     }
 
-    const photoBuffer = await sharp(sourceBuffer)
+    const photoBuffer = await sharp(sourceBuffer, { limitInputPixels: 24000000, sequentialRead: true })
       .rotate()
       .resize(260, 340, {
         fit: "cover",
@@ -450,7 +465,7 @@ async function embedMonthlyWinnerPhoto(winner) {
 }
 
 // ── Debug: renderiza HTML do card de craque do mês ─────────────────────────
-router.get("/monthly-craque-html", async (req, res) => {
+registerExport("get", "/monthly-craque-html", async (req, res) => {
   const sessionId = parseInt(req.query.sessionId, 10);
   if (isNaN(sessionId)) return res.status(400).send("sessionId inválido");
 
@@ -477,7 +492,7 @@ router.get("/monthly-craque-html", async (req, res) => {
 });
 
 // ── JPEG via Puppeteer — card de craque do mês ─────────────────────────────
-router.get("/monthly-craque.jpg", async (req, res) => {
+registerExport("get", "/monthly-craque.jpg", async (req, res) => {
   const sessionId = parseInt(req.query.sessionId, 10);
   if (isNaN(sessionId)) return res.status(400).send("sessionId inválido");
 
@@ -489,8 +504,8 @@ router.get("/monthly-craque.jpg", async (req, res) => {
   const cachedCraque = readCache(cacheKeyCraque);
   if (cachedCraque) {
     console.log(`[share:craque-mes] cache hit session #${sessionId} (${Date.now() - t0}ms)`);
-    const data = await buildMonthlyCraqueData(sessionId);
-    return sendJpeg(res, cachedCraque, `craque-do-mes-${data?.mvMonth ?? sessionId}-${data?.mvYear ?? ""}.jpg`);
+    const session = await prisma.monthlyVoteSession.findUnique({ where: { id: sessionId }, select: { month: true, year: true } });
+    return sendJpeg(res, cachedCraque, `craque-do-mes-${session?.month ?? sessionId}-${session?.year ?? ""}.jpg`);
   }
 
   try {
@@ -526,7 +541,7 @@ router.get("/monthly-craque.jpg", async (req, res) => {
   }
 });
 
-router.get("/monthly-craque.png", (req, res) => {
+registerExport("get", "/monthly-craque.png", (req, res) => {
   const qs = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
   return res.redirect(302, `/share/monthly-craque.jpg${qs}`);
 });
@@ -549,7 +564,7 @@ async function embedSelectionPhoto(player) {
     }
 
     const sharp = require("sharp");
-    const photoBuffer = await sharp(sourceBuffer)
+    const photoBuffer = await sharp(sourceBuffer, { limitInputPixels: 24000000, sequentialRead: true })
       .rotate()
       .resize(220, 220, { fit: "cover", position: "center" })
       .jpeg({ quality: 88, mozjpeg: true })
@@ -573,8 +588,6 @@ async function buildMonthlySelectionData(sessionId) {
     label: group.label,
     players: group.players.map((player) => ({ ...player })),
   }));
-  await Promise.all(selectionGroups.flatMap((group) => group.players).map(embedSelectionPhoto));
-
   // Identifica o estado da apuração para o cache: muda a cada voto e ao encerrar.
   const signature = selectionGroups
     .flatMap((group) => group.players.map((player) => `${group.key}${player.id}x${player.votes}`))
@@ -590,6 +603,7 @@ async function buildMonthlySelectionData(sessionId) {
 }
 
 async function renderMonthlySelectionHtml(req, res, data) {
+  for (const player of data.selectionGroups.flatMap(group => group.players)) await embedSelectionPhoto(player);
   const baseUrl = `${req.protocol}://${req.get("host")}`;
   const logoDataUri = await getLineupLogoDataUri();
   const selectionFieldDataUri = await getWeeklySelectionFieldDataUri();
@@ -605,7 +619,7 @@ async function renderMonthlySelectionHtml(req, res, data) {
   return { html, baseUrl };
 }
 
-router.get("/monthly-selection-html", async (req, res) => {
+registerExport("get", "/monthly-selection-html", async (req, res) => {
   const sessionId = parseInt(req.query.sessionId, 10);
   if (isNaN(sessionId)) return res.status(400).send("sessionId inválido");
 
@@ -622,7 +636,7 @@ router.get("/monthly-selection-html", async (req, res) => {
   }
 });
 
-router.get("/monthly-selection.jpg", async (req, res) => {
+registerExport("get", "/monthly-selection.jpg", async (req, res) => {
   const sessionId = parseInt(req.query.sessionId, 10);
   if (isNaN(sessionId)) return res.status(400).send("sessionId inválido");
 
@@ -688,14 +702,6 @@ async function buildAnnualAwardsData(sessionId) {
     }));
 
   await attachSelectionPhotos(prisma, statAwards.map((award) => award.player));
-  await Promise.all(
-    [
-      bestPlayer,
-      ...selectionGroups.flatMap((group) => group.players),
-      ...statAwards.map((award) => award.player),
-    ].map(embedSelectionPhoto)
-  );
-
   const signature = [
     `${bestPlayer.id}x${bestPlayer.votes}`,
     ...selectionGroups.flatMap((group) => group.players.map((player) => `${player.id}x${player.votes}`)),
@@ -714,6 +720,9 @@ async function buildAnnualAwardsData(sessionId) {
 }
 
 async function renderAnnualAwardsHtml(req, res, data) {
+  for (const player of [data.bestPlayer, ...data.selectionGroups.flatMap(group => group.players), ...data.statAwards.map(award => award.player)]) {
+    await embedSelectionPhoto(player);
+  }
   const baseUrl = `${req.protocol}://${req.get("host")}`;
   const logoDataUri = await getLineupLogoDataUri();
   const selectionFieldDataUri = await getWeeklySelectionFieldDataUri();
@@ -730,7 +739,7 @@ async function renderAnnualAwardsHtml(req, res, data) {
 }
 
 // Admin-only snapshot of the current valid votes, including open voting sessions.
-router.get("/annual-partial.jpg", async (req, res) => {
+registerExport("get", "/annual-partial.jpg", async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   if (!req.admin) return res.status(403).send("Acesso restrito ao admin.");
   const sessionId = Number(req.query.sessionId);
@@ -762,7 +771,7 @@ router.get("/annual-partial.jpg", async (req, res) => {
   }
 });
 
-router.get("/annual-awards-html", async (req, res) => {
+registerExport("get", "/annual-awards-html", async (req, res) => {
   if (!req.admin) return res.status(403).send("Acesso restrito ao admin.");
   const sessionId = parseInt(req.query.sessionId, 10);
   if (isNaN(sessionId)) return res.status(400).send("sessionId inválido");
@@ -780,7 +789,7 @@ router.get("/annual-awards-html", async (req, res) => {
   }
 });
 
-router.get("/annual-awards.jpg", async (req, res) => {
+registerExport("get", "/annual-awards.jpg", async (req, res) => {
   if (!req.admin) return res.status(403).send("Acesso restrito ao admin.");
   const sessionId = parseInt(req.query.sessionId, 10);
   if (isNaN(sessionId)) return res.status(400).send("sessionId inválido");
@@ -890,7 +899,7 @@ function getLineupViewport(format = "story") {
 }
 
 // ── Debug: renderiza HTML do card de times ─────────────────────────────────
-router.post("/lineup-html", async (req, res) => {
+registerExport("post", "/lineup-html", async (req, res) => {
   try {
     const { teams, goalkeepers, matchDate, matchDescription } = req.body || {};
     if (!Array.isArray(teams) || !teams.length) return res.status(400).send("times inválidos");
@@ -922,6 +931,11 @@ async function generateLineupJpeg(req, res) {
   if (!Array.isArray(teams) || !teams.length) return res.status(400).send("times inválidos");
 
   const viewport = getLineupViewport(format);
+  const cacheKey = "lineup-v1-" + createHash("sha256")
+    .update(JSON.stringify({ teams, goalkeepers, matchDate, matchDescription, format: viewport.format }))
+    .digest("hex");
+  const cached = readCache(cacheKey, 10 * 60 * 1000);
+  if (cached) return sendJpeg(res, cached, "times-sorteio.jpg");
 
   try {
       const baseUrl = `${req.protocol}://${req.get("host")}`;
@@ -949,6 +963,7 @@ async function generateLineupJpeg(req, res) {
         resourceOrigin: baseUrl,
       });
 
+      writeCache(cacheKey, buf);
       console.log(`[share:lineup] done ${viewport.format} in ${Date.now() - t0}ms`);
       return sendJpeg(res, buf, "times-sorteio.jpg");
     } catch (err) {
@@ -961,16 +976,16 @@ async function generateLineupJpeg(req, res) {
 }
 
 // ── JPEG via Puppeteer — card de times sorteados ───────────────────────────
-router.post("/lineup.jpg", generateLineupJpeg);
+registerExport("post", "/lineup.jpg", generateLineupJpeg);
 
 // ── Compatibilidade: clientes antigos ainda podem chamar .png ──────────────
-router.post("/lineup.png", (req, res) => {
+registerExport("post", "/lineup.png", (req, res) => {
   console.warn("[share] /lineup.png legado: gerando JPEG por compatibilidade.");
   return generateLineupJpeg(req, res);
 });
 
 // ── JPEG via Puppeteer — exports de torneio ────────────────────────────────
-router.get("/tournament.jpg", async (req, res) => {
+registerExport("get", "/tournament.jpg", async (req, res) => {
   const matchId = parseInt(req.query.matchId, 10);
   if (Number.isNaN(matchId)) return res.status(400).send("matchId inválido");
 
@@ -1006,7 +1021,7 @@ router.get("/tournament.jpg", async (req, res) => {
 });
 
 // ── JPEG via Puppeteer — tierlist ──────────────────────────────────────────
-router.post("/tierlist.jpg", async (req, res) => {
+registerExport("post", "/tierlist.jpg", async (req, res) => {
   const { title, tiers, format } = req.body || {};
   if (!Array.isArray(tiers) || !tiers.length) return res.status(400).send("tiers inválidos");
 

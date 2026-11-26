@@ -1,0 +1,495 @@
+@font-face { font-family:"HallTitle"; src:url("/fonts/BebasNeue-Regular.ttf") format("truetype"); font-display:swap; font-weight:400; }
+.hf-page {
+  max-width:1152px;
+  margin:0 auto;
+  color:#f8f3f0;
+  padding:16px 0 40px;
+  --hf-orange:#ffad68;
+  --hf-muted:#b9a9ae}
+
+.hf-header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:24px;
+  padding:12px 0 30px}
+.hf-eyebrow {
+  color:var(--hf-orange);
+  font-size:10px;
+  font-weight:600;
+  letter-spacing:.18em;
+  text-transform:uppercase;
+  margin:0 0 8px}
+.hf-header h1 {
+  font-family:"HallTitle",system-ui,sans-serif;
+  font-size:clamp(42px,7vw,76px);
+  line-height:1.1;
+  text-transform:uppercase;
+  letter-spacing:-.025em;
+  margin:0}
+.hf-header h1 span {
+  color:var(--hf-orange)}
+.hf-subtitle {
+  color:var(--hf-muted);
+  font-size:14px;
+  margin:14px 0 0;
+  line-height:1.6}
+.hf-header-mark {
+  color:#9c694b;
+  border:1px solid #d96b1b33;
+  width:86px;
+  height:100px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  font:32px "HallTitle",system-ui,sans-serif;
+  border-radius:36px 36px 42px 42px;
+  transform:rotate(8deg);
+  flex-shrink:0}
+.hf-header-mark span {
+  font:9px system-ui;
+  letter-spacing:.2em;
+  margin-top:4px}
+
+.hf-seasons {
+  padding:18px 0;
+  border-top:1px solid #ffffff15;
+  border-bottom:1px solid #ffffff15;
+  display:flex;
+  align-items:center;
+  gap:24px;
+  margin-bottom:30px}
+.hf-seasons>.hf-eyebrow {
+  margin:0;
+  color:var(--hf-muted)}
+.hf-season-links {
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap}
+.hf-season-links a {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  border-radius:30px;
+  padding:9px 17px;
+  border:1px solid #ffffff20;
+  font-size:15px;
+  color:#d6c9cd;
+  text-decoration:none}
+.hf-season-links a span {
+  font-size:9px;
+  font-weight:400}
+.hf-season-links a[aria-current] {
+  background:#d96b1b;
+  color:#110a07;
+  border-color:#d96b1b;
+  font-weight:700}
+.hf-season-links a:hover {
+  border-color:#ffad68}
+.hf-page a:focus-visible {
+  outline:2px solid #ffad68;
+  outline-offset:4px}
+
+.hf-section-heading {
+  display:flex;
+  align-items:end;
+  justify-content:space-between;
+  gap:16px;
+  margin:0 0 20px}
+.hf-section-heading h2 {
+  font:28px "HallTitle",system-ui,sans-serif;
+  margin:0;
+  line-height:1.25}
+.hf-section-heading>p {
+  font-size:12px;
+  color:var(--hf-muted);
+  margin:0}
+.hf-section-heading-small {
+  margin-top:36px}
+.hf-edition {
+  font:54px "HallTitle",system-ui;
+  color:#ffad6830;
+  line-height:1}
+.hf-hero {
+  display:grid;
+  grid-template-columns:1.1fr 1fr;
+  border:1px solid #d96b1b55;
+  border-radius:26px;
+  overflow:hidden;
+  background:radial-gradient(ellipse at 5% 0,#78203288,transparent 70%),#110c10;
+  min-height:420px}
+.hf-hero-content {
+  padding:38px;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center}
+.hf-champion-badge {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  border:1px solid #ffad6850;
+  background:#d96b1b15;
+  color:#ffbd86;
+  border-radius:30px;
+  padding:8px 12px;
+  font-size:11px}
+.hf-champion-badge svg {
+  width:19px;
+  height:19px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.5;
+  stroke-linecap:round;
+  stroke-linejoin:round}
+.hf-hero-season {
+  font-size:10px;
+  letter-spacing:.2em;
+  color:var(--hf-muted);
+  margin:28px 0 10px}
+.hf-hero h3 {
+  font:clamp(32px,4.5vw,58px)/1.1 "HallTitle",system-ui;
+  margin:0 0 8px;
+  text-transform:uppercase;
+  overflow-wrap:anywhere}
+.hf-real-name {
+  font-size:12px;
+  color:var(--hf-muted);
+  margin:0;
+  overflow-wrap:anywhere}
+.hf-position {
+  font-size:12px;
+  color:#dbbcae;
+  margin:12px 0 0}
+.hf-position span {
+  margin:0 10px;
+  color:#d96b1b}
+.hf-hero-stats {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:22px;
+  width:100%;
+  margin-top:30px;
+  padding-top:20px;
+  border-top:1px solid #ffffff17}
+.hf-hero-stats strong {
+  display:block;
+  font:30px "HallTitle",system-ui;
+  color:#ffba80}
+.hf-hero-stats span {
+  font-size:10px;
+  color:var(--hf-muted)}
+
+.hf-photo {
+  position:relative;
+  overflow:hidden;
+  background:radial-gradient(ellipse at 50% 30%,#572b32,#151016);
+  isolation:isolate}
+.hf-initials {
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  color:#e5a77c;
+  font:42px "HallTitle",system-ui}
+.hf-photo img {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 25%;
+  z-index:1}
+.hf-photo img[hidden] {
+  display:none}
+.hf-hero-portrait {
+  min-height:420px}
+.hf-hero-portrait .hf-initials {
+  font-size:130px}
+.hf-hero-portrait:after {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(0deg,#110c10 0,transparent 50%);
+  z-index:2;
+  pointer-events:none}
+.hf-portrait-caption {
+  position:absolute;
+  bottom:24px;
+  left:28px;
+  right:28px;
+  display:flex;
+  align-items:end;
+  justify-content:space-between;
+  gap:12px;
+  z-index:3}
+.hf-portrait-caption span {
+  font-size:10px;
+  text-transform:uppercase;
+  letter-spacing:.15em;
+  max-width:130px;
+  color:#f1d7c6}
+.hf-portrait-caption strong {
+  font:52px "HallTitle",system-ui;
+  color:#fff}
+
+.hf-record-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:14px}
+.hf-record {
+  padding:22px;
+  border:1px solid #ffffff17;
+  border-radius:20px;
+  background:linear-gradient(135deg,#241217,#100e11)}
+.hf-card-top {
+  display:flex;
+  justify-content:space-between;
+  gap:8px}
+.hf-card-top>span {
+  font:18px "HallTitle",system-ui;
+  color:#ffffff28}
+.hf-record-person {
+  display:flex;
+  align-items:center;
+  gap:13px;
+  margin:20px 0}
+.hf-record-photo {
+  width:64px;
+  height:72px;
+  border-radius:12px;
+  flex-shrink:0}
+.hf-record-person h3 {
+  font-size:15px;
+  font-weight:600;
+  line-height:1.4;
+  margin:0;
+  overflow-wrap:anywhere}
+.hf-record-person p {
+  font-size:10px;
+  color:var(--hf-muted);
+  margin:5px 0 0}
+.hf-record-number {
+  border-top:1px solid #ffffff12;
+  padding-top:13px;
+  display:flex;
+  align-items:baseline;
+  gap:9px}
+.hf-record-number strong {
+  font:42px "HallTitle",system-ui;
+  color:#ffad68}
+.hf-record-number span {
+  font-size:12px;
+  color:var(--hf-muted)}
+
+.hf-position-grid {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:14px}
+.hf-player-card {
+  border:1px solid #ffffff17;
+  border-radius:18px;
+  overflow:hidden;
+  background:#140e12}
+.hf-player-photo {
+  height:230px}
+.hf-position-tag {
+  position:absolute;
+  left:14px;
+  top:14px;
+  padding:5px 9px;
+  border:1px solid #ffad6855;
+  border-radius:6px;
+  background:#130d12dd;
+  color:#ffbd86;
+  font-size:10px;
+  letter-spacing:.1em;
+  z-index:3}
+.hf-player-info {
+  padding:18px}
+.hf-player-info .hf-eyebrow {
+  font-size:9px;
+  letter-spacing:.1em}
+.hf-player-info h3 {
+  font:22px/1.25 "HallTitle",system-ui;
+  margin:8px 0;
+  overflow-wrap:anywhere}
+.hf-player-year {
+  display:block;
+  color:#91838b;
+  font-size:10px;
+  margin-top:14px}
+
+.hf-history,.hf-retired {
+  margin-top:44px;
+  padding-top:28px;
+  border-top:1px solid #ffffff15}
+.hf-history-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px}
+.hf-history-card {
+  display:flex;
+  align-items:center;
+  gap:18px;
+  padding:22px;
+  background:linear-gradient(125deg,#251217,#110d10);
+  border:1px solid #ffffff19;
+  border-radius:18px;
+  text-decoration:none;
+  color:inherit}
+.hf-history-card:hover {
+  border-color:#d96b1b88}
+.hf-history-year {
+  font:34px "HallTitle",system-ui;
+  color:#ffad68}
+.hf-history-photo {
+  width:58px;
+  height:66px;
+  border-radius:10px;
+  flex-shrink:0}
+.hf-history-photo .hf-initials {
+  font-size:24px}
+.hf-history-label {
+  min-width:0}
+.hf-history-label span {
+  display:block;
+  color:var(--hf-muted);
+  font-size:10px}
+.hf-history-label strong {
+  display:block;
+  font-size:14px;
+  line-height:1.4;
+  margin:5px 0 10px;
+  overflow-wrap:anywhere}
+.hf-history-label span:last-child {
+  color:#ffad68}
+.hf-retired-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:12px}
+.hf-retired-card {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:14px;
+  background:#ffffff03;
+  border:1px solid #ffffff10;
+  border-radius:14px}
+.hf-retired-card h3 {
+  font-size:13px;
+  font-weight:600;
+  margin:0;
+  overflow-wrap:anywhere}
+.hf-retired-card p {
+  font-size:10px;
+  color:var(--hf-muted);
+  margin:6px 0 0}
+.hf-empty {
+  padding:40px 24px;
+  border:1px solid #d96b1b33;
+  border-radius:20px;
+  background:#1c1016;
+  color:#dbc4ce;
+  line-height:1.7}
+.hf-empty h2 {
+  font:28px "HallTitle",system-ui;
+  margin:0 0 10px}
+.hf-unpublished {
+  color:var(--hf-muted);
+  font-size:12px;
+  line-height:1.6;
+  padding:12px 0}
+
+@media(max-width:900px) {
+  .hf-hero-content {
+  padding:28px}
+.hf-position-grid {
+  grid-template-columns:repeat(2,minmax(0,1fr))}
+.hf-player-photo {
+  height:270px}
+.hf-record {
+  padding:17px}
+.hf-record-person {
+  align-items:flex-start;
+  flex-direction:column}
+.hf-history-grid {
+  grid-template-columns:1fr}
+}
+
+@media(max-width:600px) {
+  .hf-page {
+  padding-top:4px}
+.hf-header {
+  gap:12px}
+.hf-header-mark {
+  width:58px;
+  height:72px;
+  font-size:23px}
+.hf-header-mark span {
+  font-size:7px}
+.hf-subtitle {
+  font-size:12px}
+.hf-seasons {
+  gap:12px;
+  align-items:flex-start;
+  flex-direction:column}
+.hf-section-heading {
+  align-items:flex-start}
+.hf-section-heading>p {
+  font-size:10px;
+  max-width:120px;
+  text-align:right}
+.hf-hero {
+  grid-template-columns:1fr}
+.hf-hero-content {
+  padding:26px;
+  order:2}
+.hf-hero-portrait {
+  min-height:300px;
+  order:1}
+.hf-hero-season {
+  margin-top:22px}
+.hf-hero-stats {
+  margin-top:24px}
+.hf-record-grid {
+  grid-template-columns:1fr}
+.hf-record {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:8px 14px}
+.hf-card-top {
+  grid-column:1/-1}
+.hf-record-person {
+  flex-direction:row;
+  align-items:center;
+  margin:8px 0}
+.hf-record-number {
+  border:0;
+  padding:0;
+  flex-direction:column;
+  gap:0;
+  justify-content:center;
+  align-items:flex-end}
+.hf-record-number strong {
+  font-size:36px}
+.hf-record-number span {
+  font-size:10px}
+.hf-player-photo {
+  height:185px}
+.hf-player-info {
+  padding:14px}
+.hf-player-info h3 {
+  font-size:20px}
+.hf-retired-grid {
+  grid-template-columns:1fr}
+.hf-history-card {
+  padding:16px;
+  gap:12px}
+.hf-history-year {
+  font-size:27px}
+.hf-section-heading h2 {
+  font-size:25px}
+}
+
