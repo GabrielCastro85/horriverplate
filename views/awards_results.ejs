@@ -179,10 +179,13 @@
 
     <figure id="awards-card" class="mx-auto max-w-[720px]">
       <img
-        src="/share/voting-result.jpg?matchId=<%= match.id %>&preview=1&v=nickname-v5"
+        data-src="/share/voting-result.jpg?matchId=<%= match.id %>&preview=1&v=nickname-v5"
+        data-fallback-src="/share/voting-result-html?matchId=<%= match.id %>"
+        data-filename="resultado-votacao-<%= matchDateLabel.replace(/\//g, '-') %>.jpg"
         alt="Preview do resultado da votação"
         class="awards-preview-image"
       />
+      <figcaption id="awards-preview-status" role="status">Carregando a prévia…</figcaption>
     </figure>
 
     <div
@@ -380,6 +383,7 @@
         <div class="flex justify-end">
           <a
             href="/admin/matches/<%= match.id %>/awards/export"
+            id="awards-image-download"
             class="px-4 py-2 rounded-full bg-horriver-orange text-black text-sm font-semibold shadow-card-soft hover:bg-orange-500 transition"
           >
             Baixar imagem dos premios
@@ -418,3 +422,4 @@
     </div>
   </div>
 </section>
+<script src="/js/awards-image.js" defer></script>

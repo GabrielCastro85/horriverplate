@@ -72,8 +72,13 @@ function sendJpeg(res, buffer, filename) {
 
 function sendImageError(res, message = "Não foi possível gerar a imagem agora. Tente novamente em alguns segundos.") {
   if (res.headersSent) return;
+  res.setHeader("Cache-Control", "no-store");
   return res.status(503).send(message);
 }
+
+router.get("/assets/html-to-image.js", (req, res) => {
+  res.sendFile(require.resolve("html-to-image/dist/html-to-image.js"));
+});
 
 async function buildShareData(playerId) {
   const player = await prisma.player.findUnique({
