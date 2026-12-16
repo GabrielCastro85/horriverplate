@@ -7,6 +7,14 @@ const WEEKLY_SELECTION_SLOTS = [
   { key: "ATA", label: "Atacantes", count: 2 },
 ];
 
+// Para onde vai a vaga quando falta jogador na posição (em ordem de preferência).
+// Goleiro não é substituído por jogador de linha.
+const SELECTION_FALLBACKS = {
+  ATA: ["MEI", "ZAG"],
+  MEI: ["ATA", "ZAG"],
+  ZAG: ["MEI", "ATA"],
+};
+
 function normalizePositionGroup(position = "") {
   const value = String(position || "").toLowerCase();
   if (value.includes("gol")) return "GOL";
@@ -122,11 +130,29 @@ function buildWeeklySelection({ playerScores = [], guestScores = [] } = {}) {
     });
   });
 
+  grouped.forEach((candidates) => candidates.sort(compareSelectionCandidates));
+
+  // A linha sempre fecha com 6 jogadores: vaga sem jogador na posição passa
+  // para a posição vizinha (ex.: só 1 atacante → formação 2-3-1).
+  const counts = new Map(WEEKLY_SELECTION_SLOTS.map((slot) => [slot.key, slot.count]));
+  WEEKLY_SELECTION_SLOTS.forEach((slot) => {
+    const fallbacks = SELECTION_FALLBACKS[slot.key] || [];
+    let missing = Math.max(0, counts.get(slot.key) - grouped.get(slot.key).length);
+    if (!missing) return;
+    counts.set(slot.key, counts.get(slot.key) - missing);
+    fallbacks.forEach((key) => {
+      const available = grouped.get(key).length - counts.get(key);
+      const take = Math.min(missing, Math.max(0, available));
+      counts.set(key, counts.get(key) + take);
+      missing -= take;
+    });
+  });
+
   return WEEKLY_SELECTION_SLOTS.map((slot) => ({
     ...slot,
-    players: [...(grouped.get(slot.key) || [])]
-      .sort(compareSelectionCandidates)
-      .slice(0, slot.count)
+    count: counts.get(slot.key),
+    players: grouped.get(slot.key)
+      .slice(0, counts.get(slot.key))
       .map((candidate, index) => ({ ...candidate, slot: index + 1 })),
   }));
 }

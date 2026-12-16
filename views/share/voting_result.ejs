@@ -414,6 +414,8 @@
       gap: 96px;
       min-height: 112px;
     }
+    .vrc-field-row--n3 { gap: 56px; }
+    .vrc-field-row--n4 { gap: 22px; }
     .vrc-field-row--ATA { top: 42px; }
     .vrc-field-row--MEI { top: 188px; }
     .vrc-field-row--ZAG { top: 372px; }
@@ -629,7 +631,7 @@
         <div class="vrc-selection">
           <div class="vrc-field">
             <% selectionRows.forEach(function(row) { %>
-              <div class="vrc-field-row vrc-field-row--<%= row.key %>">
+              <div class="vrc-field-row vrc-field-row--<%= row.key %> vrc-field-row--n<%= row.players.length %>">
                 <span class="vrc-field-pos"><%= selectionLabel(row.key) %></span>
                 <% row.players.forEach(function(item) {
                   const candidate = selectionPlayer(item);
