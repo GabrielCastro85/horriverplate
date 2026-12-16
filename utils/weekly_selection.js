@@ -25,6 +25,10 @@ function normalizeGuestKey(value, fallback = "") {
     .slice(0, 80) || `guest-${Date.now()}`;
 }
 
+function isLineupGuest(entry) {
+  return entry?.guest === true || entry?.isGuest === true || String(entry?.id || "").startsWith("guest-");
+}
+
 function collectGuestsFromLineup(lineup) {
   const guests = new Map();
   const groups = [
@@ -33,8 +37,7 @@ function collectGuestsFromLineup(lineup) {
   ];
 
   groups.forEach((entry, index) => {
-    const isGuest = entry?.guest === true || entry?.isGuest === true || String(entry?.id || "").startsWith("guest-");
-    if (!isGuest) return;
+    if (!isLineupGuest(entry)) return;
 
     const name = String(entry?.name || "Convidado").trim();
     const position = String(entry?.position || entry?.pos || "Outros").trim();
@@ -149,6 +152,8 @@ async function persistWeeklySelection(matchId, selection, tx = prisma) {
 }
 
 module.exports = {
+  isLineupGuest,
+  normalizeGuestKey,
   WEEKLY_SELECTION_SLOTS,
   buildWeeklySelection,
   collectGuestsFromLineup,

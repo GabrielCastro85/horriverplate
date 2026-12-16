@@ -6,6 +6,8 @@ const prisma = require("../utils/db");
 const rateLimit = require("express-rate-limit");
 const { detectSuspiciousVotePattern } = require("../helpers/weeklyVoteValidation.helper");
 const {
+  isLineupGuest,
+  normalizeGuestKey,
   normalizePositionGroup,
   syncMatchGuestsFromLatestLineup,
 } = require("../utils/weekly_selection");
@@ -56,11 +58,9 @@ async function decoratePlayersWithLineup(matchId, players) {
     orderBy: { createdAt: "desc" },
   });
 
-  const playerById = new Map();
-  players.forEach((player) => {
-    playerById.set(String(player.id), player);
-    if (player.lineupKey) playerById.set(String(player.lineupKey), player);
-  });
+  const playersByVoteKey = new Map(players.map((player) => [player.voteKey, player]));
+  const guestsByLineupKey = new Map(players.filter((player) => player.isGuest)
+    .map((player) => [player.lineupKey, player]));
   const ordered = [];
   const included = new Set();
 
@@ -70,12 +70,17 @@ async function decoratePlayersWithLineup(matchId, players) {
       const theme = TEAM_COLOR_THEMES[colorName] || TEAM_COLOR_THEMES.Laranja;
       const teamName = team?.name || `Time ${colorName}`;
       const teamPlayers = (Array.isArray(team?.players) ? team.players : [])
-        .map((entry) => playerById.get(String(entry?.id)) || playerById.get(String(entry?.lineupKey)))
+        .map((entry) => {
+          if (!isLineupGuest(entry)) return playersByVoteKey.get(`player_${entry?.id}`);
+          const key = entry.id || entry.lineupKey;
+          return key == null ? undefined : guestsByLineupKey.get(normalizeGuestKey(key));
+        })
         .filter(Boolean)
         .sort((a, b) => positionRank(a.position) - positionRank(b.position) || a.name.localeCompare(b.name, "pt-BR"));
 
       teamPlayers.forEach((player) => {
-        included.add(String(player.id));
+        if (included.has(player.voteKey)) return;
+        included.add(player.voteKey);
         ordered.push({
           ...player,
           teamName,
@@ -89,15 +94,19 @@ async function decoratePlayersWithLineup(matchId, players) {
 
   const fallbackTheme = TEAM_COLOR_THEMES.Laranja;
   const extras = players
-    .filter((player) => !included.has(String(player.id)))
-    .sort((a, b) => positionRank(a.position) - positionRank(b.position) || a.name.localeCompare(b.name, "pt-BR"))
-    .map((player) => ({
-      ...player,
-      teamName: "Goleiros",
-      teamColorName: "Laranja",
-      teamTheme: fallbackTheme,
-      teamOrder: 999,
-    }));
+    .filter((player) => !included.has(player.voteKey))
+    .map((player) => {
+      const goalkeeper = normalizePositionGroup(player.position) === "GOL";
+      return {
+        ...player,
+        teamName: goalkeeper ? "Goleiros" : player.isGuest ? "Convidados" : "Jogadores sem time",
+        teamColorName: "Laranja",
+        teamTheme: fallbackTheme,
+        teamOrder: goalkeeper ? 999 : player.isGuest ? 998 : 997,
+      };
+    })
+    .sort((a, b) => a.teamOrder - b.teamOrder ||
+      positionRank(a.position) - positionRank(b.position) || a.name.localeCompare(b.name, "pt-BR"));
 
   return ordered.length || extras.length ? [...ordered, ...extras] : players;
 }
