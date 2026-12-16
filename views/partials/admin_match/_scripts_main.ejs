@@ -348,6 +348,7 @@
             field.disabled = !toggle.checked;
             field.value = toggle.checked ? "on" : "";
           });
+          if (!toggle.checked) return;
           dialog.querySelectorAll(".stats-team-card").forEach((otherCard) => {
             if (otherCard === card) return;
             otherCard.querySelectorAll("[data-team-photo-field]").forEach((field) => {
@@ -360,7 +361,6 @@
           toggle.addEventListener("change", sync);
           toggle.dataset.teamPhotoReady = "1";
         }
-        sync();
       });
     }
 

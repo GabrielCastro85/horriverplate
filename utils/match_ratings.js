@@ -2,6 +2,7 @@ const prisma = require("./db");
 const { isWeeklyVoteBallotValid } = require("../helpers/weeklyVoteValidation.helper");
 const {
   buildWeeklySelection,
+  guestIdentity,
   normalizePositionGroup,
   syncMatchGuestsFromLatestLineup,
 } = require("./weekly_selection");
@@ -80,6 +81,7 @@ async function computeMatchRatingsAndAwards(matchId) {
   });
 
   const guestScores = new Map();
+  const guestIdsByName = new Map(matchGuests.map((guest) => [guestIdentity(guest.name), guest.id]));
   matchGuests.forEach((guest) => {
     guestScores.set(guest.id, {
       type: "guest",
@@ -112,10 +114,18 @@ async function computeMatchRatingsAndAwards(matchId) {
       ratingCount.set(r.playerId, (ratingCount.get(r.playerId) || 0) + 1);
       totalRatings += 1;
     });
+    const guestRatings = new Map();
     (vote.guestRatings || []).forEach((r) => {
-      if (!guestScores.has(r.matchGuestId)) return;
-      ratingSum.set(`guest:${r.matchGuestId}`, (ratingSum.get(`guest:${r.matchGuestId}`) || 0) + r.rating);
-      ratingCount.set(`guest:${r.matchGuestId}`, (ratingCount.get(`guest:${r.matchGuestId}`) || 0) + 1);
+      const guestId = guestScores.has(r.matchGuestId)
+        ? r.matchGuestId
+        : guestIdsByName.get(guestIdentity(r.matchGuest?.name));
+      if (guestId == null) return;
+      if (guestId === r.matchGuestId || !guestRatings.has(guestId)) guestRatings.set(guestId, r.rating);
+    });
+    guestRatings.forEach((rating, guestId) => {
+      const key = `guest:${guestId}`;
+      ratingSum.set(key, (ratingSum.get(key) || 0) + rating);
+      ratingCount.set(key, (ratingCount.get(key) || 0) + 1);
       totalRatings += 1;
     });
   });

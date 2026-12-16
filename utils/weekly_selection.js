@@ -29,6 +29,10 @@ function isLineupGuest(entry) {
   return entry?.guest === true || entry?.isGuest === true || String(entry?.id || "").startsWith("guest-");
 }
 
+function guestIdentity(name) {
+  return String(name || "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 function collectGuestsFromLineup(lineup) {
   const guests = new Map();
   const groups = [
@@ -42,9 +46,10 @@ function collectGuestsFromLineup(lineup) {
     const name = String(entry?.name || "Convidado").trim();
     const position = String(entry?.position || entry?.pos || "Outros").trim();
     const guestKey = normalizeGuestKey(entry?.id, `${name}-${position}-${index}`);
-    if (guests.has(guestKey)) return;
+    const identity = guestIdentity(name);
+    if (guests.has(identity)) return;
 
-    guests.set(guestKey, {
+    guests.set(identity, {
       guestKey,
       name,
       nickname: entry?.nickname || null,
@@ -57,13 +62,13 @@ function collectGuestsFromLineup(lineup) {
   return Array.from(guests.values());
 }
 
-async function syncMatchGuestsFromLatestLineup(matchId, tx = prisma) {
-  const latestLineup = await tx.lineupDraw.findFirst({
+async function syncMatchGuestsFromLatestLineup(matchId, tx = prisma, latestLineup) {
+  const lineup = latestLineup === undefined ? await tx.lineupDraw.findFirst({
     where: { matchId },
     orderBy: { createdAt: "desc" },
-  });
+  }) : latestLineup;
 
-  const guests = collectGuestsFromLineup(latestLineup?.result || null);
+  const guests = collectGuestsFromLineup(lineup?.result || null);
   if (!guests.length) return [];
 
   await Promise.all(
@@ -91,7 +96,7 @@ async function syncMatchGuestsFromLatestLineup(matchId, tx = prisma) {
   );
 
   return tx.matchGuest.findMany({
-    where: { matchId },
+    where: { matchId, guestKey: { in: guests.map((guest) => guest.guestKey) } },
     orderBy: { name: "asc" },
   });
 }
@@ -152,6 +157,7 @@ async function persistWeeklySelection(matchId, selection, tx = prisma) {
 }
 
 module.exports = {
+  guestIdentity,
   isLineupGuest,
   normalizeGuestKey,
   WEEKLY_SELECTION_SLOTS,

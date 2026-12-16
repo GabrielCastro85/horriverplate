@@ -6,6 +6,7 @@ const prisma = require("../utils/db");
 const rateLimit = require("express-rate-limit");
 const { detectSuspiciousVotePattern } = require("../helpers/weeklyVoteValidation.helper");
 const {
+  guestIdentity,
   isLineupGuest,
   normalizeGuestKey,
   normalizePositionGroup,
@@ -52,15 +53,14 @@ function positionRank(position = "") {
   return 5;
 }
 
-async function decoratePlayersWithLineup(matchId, players) {
-  const latestLineup = await prisma.lineupDraw.findFirst({
-    where: { matchId },
-    orderBy: { createdAt: "desc" },
-  });
-
+function decoratePlayersWithLineup(latestLineup, players, registeredPlayers) {
   const playersByVoteKey = new Map(players.map((player) => [player.voteKey, player]));
-  const guestsByLineupKey = new Map(players.filter((player) => player.isGuest)
+  const registeredById = new Map(registeredPlayers.map((player) => [String(player.id), player]));
+  const guests = players.filter((player) => player.isGuest);
+  const guestsByLineupKey = new Map(guests
     .map((player) => [player.lineupKey, player]));
+  const guestsByName = new Map(guests
+    .map((player) => [guestIdentity(player.name), player]));
   const ordered = [];
   const included = new Set();
 
@@ -69,20 +69,26 @@ async function decoratePlayersWithLineup(matchId, players) {
       const colorName = normalizeTeamColorName(team?.colorName || team?.name, teamIndex);
       const theme = TEAM_COLOR_THEMES[colorName] || TEAM_COLOR_THEMES.Laranja;
       const teamName = team?.name || `Time ${colorName}`;
-      const teamPlayers = (Array.isArray(team?.players) ? team.players : [])
+      const entries = Array.isArray(team?.players) ? team.players : [];
+      const teamPlayers = entries
         .map((entry) => {
           if (!isLineupGuest(entry)) return playersByVoteKey.get(`player_${entry?.id}`);
           const key = entry.id || entry.lineupKey;
-          return key == null ? undefined : guestsByLineupKey.get(normalizeGuestKey(key));
+          return (key == null ? undefined : guestsByLineupKey.get(normalizeGuestKey(key))) ||
+            guestsByName.get(guestIdentity(entry.name));
         })
         .filter(Boolean)
         .sort((a, b) => positionRank(a.position) - positionRank(b.position) || a.name.localeCompare(b.name, "pt-BR"));
 
+      const registered = entries.filter((entry) => !isLineupGuest(entry));
+      const teamAppearedInPhoto = registered.length > 0 &&
+        registered.every((entry) => registeredById.get(String(entry?.id))?.appearedInPhoto);
       teamPlayers.forEach((player) => {
         if (included.has(player.voteKey)) return;
         included.add(player.voteKey);
         ordered.push({
           ...player,
+          appearedInPhoto: player.isGuest && teamAppearedInPhoto ? true : player.appearedInPhoto,
           teamName,
           teamColorName: colorName,
           teamTheme: theme,
@@ -189,7 +195,12 @@ async function loadContext(tokenValue) {
   const filteredPlayers = token.player
     ? playersRaw.filter((p) => p.id !== token.player.id)
     : playersRaw;
-  const matchGuests = await syncMatchGuestsFromLatestLineup(token.session.matchId);
+  const matchId = token.session.matchId;
+  const latestLineup = await prisma.lineupDraw.findFirst({
+    where: { matchId },
+    orderBy: { createdAt: "desc" },
+  });
+  const matchGuests = await syncMatchGuestsFromLatestLineup(matchId, prisma, latestLineup);
   const guestCandidates = matchGuests.map((guest) => {
     const positionGroup = normalizePositionGroup(guest.position);
     const label = {
@@ -215,10 +226,10 @@ async function loadContext(tokenValue) {
     ownGoals: 0,
     saves: null,
       rating: null,
-      appearedInPhoto: false,
+      appearedInPhoto: null,
     };
   });
-  const players = await decoratePlayersWithLineup(token.session.matchId, [...filteredPlayers, ...guestCandidates]);
+  const players = decoratePlayersWithLineup(latestLineup, [...filteredPlayers, ...guestCandidates], playersRaw);
   if (!players.length) {
     return { error: "Nenhum jogador disponível para votar." };
   }
