@@ -11,7 +11,7 @@ const WEEKLY_SELECTION_SLOTS = [
 // Goleiro não é substituído por jogador de linha.
 const SELECTION_FALLBACKS = {
   ATA: ["MEI", "ZAG"],
-  MEI: ["ATA", "ZAG"],
+  MEI: ["ZAG", "ATA"],
   ZAG: ["MEI", "ATA"],
 };
 
